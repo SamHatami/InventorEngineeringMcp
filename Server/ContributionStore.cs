@@ -1,0 +1,155 @@
+using Microsoft.Data.Sqlite;
+using ModelContextProtocol;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+internal sealed class ContributionStore
+{
+    private readonly string connectionString;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public ContributionStore()
+    {
+        var folder = Environment.GetEnvironmentVariable("INVENTOR_ENGINEERING_HOME") ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InventorEngineeringMcp");
+        Directory.CreateDirectory(folder);
+        connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(folder,"contributions.db"), DefaultTimeout = 5, Pooling = false
+        }.ToString();
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS records(
+              id TEXT PRIMARY KEY, category TEXT NOT NULL, api TEXT NOT NULL, version TEXT NOT NULL,
+              status TEXT NOT NULL, target TEXT, identity TEXT NOT NULL UNIQUE,
+              payload TEXT NOT NULL, created TEXT NOT NULL, schema_version INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE INDEX IF NOT EXISTS by_target ON records(target);
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private SqliteConnection Open()
+    {
+        var db = new SqliteConnection(connectionString);
+        db.Open();
+        return db;
+    }
+
+    internal static string Normalize(string text) => Regex.Replace(text.Trim(),@"\s+"," ").ToUpperInvariant();
+
+    internal string Save(string category, string api, string version, string status, object data,
+        string? target = null, string? runId = null)
+    {
+        var payload = JsonSerializer.Serialize(data,Json);
+        var key = JsonSerializer.Serialize(new[]{category, Normalize(api),version,target,
+            runId is null ? payload : Normalize(runId)});
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            INSERT INTO records(id,category,api,version,status,target,identity,payload,created)
+            VALUES($id,$category,$api,$version,$status,$target,$key,$payload,$time)
+            ON CONFLICT(identity) DO NOTHING;
+            """;
+        cmd.Parameters.AddWithValue("$id","C-"+Guid.NewGuid().ToString("N"));
+        cmd.Parameters.AddWithValue("$category",category);
+        cmd.Parameters.AddWithValue("$api",api);
+        cmd.Parameters.AddWithValue("$version",version);
+        cmd.Parameters.AddWithValue("$status",status);
+        cmd.Parameters.AddWithValue("$target",(object?)target ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$key",key);
+        cmd.Parameters.AddWithValue("$payload",payload);
+        cmd.Parameters.AddWithValue("$time",DateTimeOffset.UtcNow.ToString("O"));
+        var duplicate = cmd.ExecuteNonQuery() == 0;
+        cmd.CommandText = "SELECT id,payload FROM records WHERE identity=$key";
+        string id;
+        using (var row = cmd.ExecuteReader())
+        {
+            row.Read();
+            id = row.GetString(0);
+            if (row.GetString(1) != payload)
+                throw new McpException("Run ID already has different evidence. Inspect the original record.");
+        }
+        transaction.Commit();
+        return JsonSerializer.Serialize(new { id,category,status,version,target,duplicate,review="local, unreviewed" });
+    }
+
+    internal bool Exists(string id)
+    {
+        using var db = Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM records WHERE id=$id AND category <> 'validation'";
+        cmd.Parameters.AddWithValue("$id",id);
+        return cmd.ExecuteScalar() is not null;
+    }
+
+    private const string Summary = """
+        SELECT r.id,r.category,r.api,r.version,r.status,r.target,r.created,
+          (SELECT count(*) FROM records v WHERE v.target=r.id AND v.status='confirm'),
+          (SELECT count(*) FROM records v WHERE v.target=r.id AND v.status='challenge')
+        FROM records r
+        """;
+
+    internal List<object> Related(string query, string[]? ids = null, int offset = 0, bool brief = true)
+    {
+        var words = Regex.Matches(query,@"[\p{L}\p{N}_-]{2,}")
+            .Select(m=>m.Value.ToLowerInvariant()).Where(w=>w is not ("inventor" or "the" or "and" or "for" or "in" or "to" or "api"))
+            .Distinct().Take(12).ToList();
+        if (ids is not null) words.AddRange(ids.Select(id=>id.ToLowerInvariant()));
+        if (words.Count == 0 && query.Length > 0) words.Add(query.ToLowerInvariant());
+        using var db = Open();
+        using var cmd = db.CreateCommand();
+        var terms = new List<string>();
+        foreach (var word in words)
+        {
+            var name = "$w" + terms.Count;
+            cmd.Parameters.AddWithValue(name,word);
+            terms.Add($"(instr(lower(r.api),{name})>0 OR instr(lower(r.payload),{name})>0 OR lower(coalesce(r.target,''))={name} OR lower(r.id)={name})");
+        }
+        var score = terms.Count == 0 ? "(1+0)" : string.Join("+",terms);
+        cmd.CommandText = Summary + $" WHERE ({score})>0 ORDER BY ({score}) DESC,r.created DESC,r.id LIMIT 20 OFFSET $offset";
+        cmd.Parameters.AddWithValue("$offset",offset);
+        using var row = cmd.ExecuteReader();
+        var results = new List<object>();
+        while (row.Read())
+        {
+            var id = row.GetString(0);
+            var category = row.GetString(1);
+            var version = row.GetString(3);
+            var challenges = row.GetInt64(8);
+            var status = challenges > 0 ? "disputed" : row.GetString(4);
+            var target = row.IsDBNull(5) ? null : row.GetString(5);
+            if (brief) results.Add(new {id,category,version,status,target});
+            else results.Add(new {id,category,version,status,target,api=row.GetString(2),created=row.GetString(6),
+                confirmations=row.GetInt64(7),challenges});
+        }
+        return results;
+    }
+
+    internal string Read(string id, string? reviewed)
+    {
+        using var db = Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            SELECT id,category,api,version,status,created,payload,target,schema_version
+            FROM records WHERE id=$id OR target=$id ORDER BY created,id
+            """;
+        cmd.Parameters.AddWithValue("$id",id);
+        using var row = cmd.ExecuteReader();
+        var records = new List<object>();
+        var disputed = false;
+        while (row.Read())
+        {
+            disputed |= row.GetString(4) == "challenge";
+            records.Add(new { id=row.GetString(0), category=row.GetString(1), api=row.GetString(2),
+                version=row.GetString(3), status=row.GetString(4), created=row.GetString(5),
+                evidence=JsonSerializer.Deserialize<JsonElement>(row.GetString(6)),
+                target=row.IsDBNull(7) ? null : row.GetString(7), schemaVersion=row.GetInt32(8)});
+        }
+        if (records.Count == 0 && reviewed is null) throw new McpException("Unknown contribution or reviewed ID.");
+        return JsonSerializer.Serialize(new {id,reviewed,disputed,untrustedLocalEvidence=records});
+    }
+}

@@ -1,6 +1,6 @@
 # Inventor Engineering MCP
 
-A local, read-only MCP server for Autodesk Inventor developers. The server communicates over standard input and output using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). It uses Roslyn for C# binding and an in-memory SQLite index rebuilt from versioned Markdown at launch. No network calls, document access or Inventor licence are required during tool execution.
+Version 0.2.0 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. Tools require no network, document access or Inventor licence.
 
 ## Install on Windows
 
@@ -23,13 +23,30 @@ For Codex, register the published DLL once
 $server = (Resolve-Path artifacts/server/InventorEngineeringMcp.dll).Path
 codex mcp add inventor-engineering -- dotnet $server
 codex mcp get inventor-engineering
+./Install-Codex.ps1
 ```
+
+### Automatic consultation
+
+The installer requires PowerShell 7.5 or later. It adds user instructions, installs the [skill](.agents/skills/inventor-engineering/SKILL.md) under `~/.agents/skills` and adds a UserPromptSubmit command to Codex. Review and trust that command in [Codex /hooks](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks), then start a fresh session. Try “Review Inventor Document.Save2 for 2027” and check for a consult_inventor call before review.
+
+The hook starts a local process for each prompt. It recognizes Inventor keywords and file extensions and injects reviewed guidance without storing the prompt. Short follow-ups can miss this filter. Server instructions ask clients to consult first and check the contribution procedure at completion. Clients choose whether to follow instructions. inspect_api and review_csharp also include guidance directly.
+
+Rerun the installer after upgrades. It saves changed originals under `$CODEX_HOME/inventor-backups` (default `~/.codex/inventor-backups`). Run `./Install-Codex.ps1 -Remove` to remove the managed instructions, hook and skill. Registration and the local inbox remain.
 
 For another stdio client configure command `dotnet` with that absolute DLL path as its only argument. Start a fresh client session. Ask it to inspect Document.Update2 for 2026 and search for T2. The optional [skill](.agents/skills/inventor-engineering/SKILL.md) describes the workflow. Keep the existing Autodesk integration separate.
 
 To upgrade, close clients using this checkout, update the repository, rebuild and rerun acceptance. The registration remains valid at the same path. Remove with `codex mcp remove inventor-engineering`. If tools are missing, confirm the absolute DLL path and run acceptance from the same user account. If inspection fails, check inventor_versions and the selected Autodesk installation.
 
-## Tools
+## Contribution workflow
+
+Call `consult_inventor` with `{"task":"Save2 dependent files","year":2027}`. Check the returned sources. Treat provisional matches as untrusted leads. Before finishing, call `get_contribution_guidelines` for the [procedure](knowledge/contributing.md). Skip submission when there is no reusable evidence or hypothesis.
+
+Search with `find_similar_findings` using `{"query":"Save2"}`. Use `report_finding` for a new observation or hypothesis, `submit_benchmark` for paired timings, `propose_best_practice` for sourced recommendations or `submit_validation` for a confirmation, challenge or inconclusive result. Keep the receipt. Exact retries reuse it. Review with `list_contributions` (offset in rows) and `get_contribution` (id).
+
+Clients under the same Windows account share `%LOCALAPPDATA%\InventorEngineeringMcp\contributions.db`. Set INVENTOR_ENGINEERING_HOME to override the directory. Sanitize inputs yourself. The database contains plaintext and basic input checks cannot detect every secret. No automatic synchronization or promotion occurs. Reviewed changes go through Git and require republishing and restarting the server.
+
+## Engineering tools
 
 | Name | Example input | Scope |
 |---|---|---|
@@ -48,4 +65,4 @@ To upgrade, close clients using this checkout, update the repository, rebuild an
 - [Native probes](native/README.md) are separate operator-run diagnostics. They can consume a licence and change COM registration. The MCP cannot launch them.
 - Snippet review binds a single C# compilation unit against framework and interop references. It never evaluates user code. Missing project references, dynamic dispatch and data flow after a result is stored can leave findings undetected. A clean snippet cannot certify an add-in.
 - Performance measurements are local round trips or caller-supplied data. Keep preparation, Apply and save separate. No CAD performance claims follow from MCP latency.
-- The current milestone has no live CAD editing, persistent run ingestion, solution-wide enforcement or automatic scheduling. Those need independent acceptance tests and site-specific access controls.
+- This version provides no live CAD editing, solution-wide enforcement or automatic scheduling.

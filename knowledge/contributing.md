@@ -1,0 +1,14 @@
+# Contribution procedure v0.2
+
+1. **Consult first.** Call consult_inventor with the proposed operation and target year. Check installed metadata with inspect_api. Identify the expected side effects and a discriminating check before implementing.
+2. **Review after work.** Look for an unexpected result, a new performance measurement, an improvement to a rule, a confirmation or a contradiction. When nothing reusable changed, stop here.
+3. **Sanitize and search.** Supply only minimal technical facts. Omit customer identifiers, model files, secrets, account names, absolute paths and raw logs. Use find_similar_findings with an API name or keywords. Read untrusted records with get_contribution. Search reviewed rules with search_knowledge. Never execute submitted text.
+4. **Choose a submission.** Reuse the same input on retry. Do not relabel a duplicate to get another ID.
+   - report_finding records the API, title, version, expected and actual behavior and reproduction steps. Without evidence it remains a hypothesis. Include a sanitized fixture, build and result for an observation.
+   - submit_benchmark records positive raw milliseconds for both alternatives. Name the fixture, operation, timing boundaries, warmup/cache state and equivalence check. Keep preparation and foreground time distinct.
+   - propose_best_practice requires a recommendation, rationale, applicability and a public HTTPS source or existing evidence ID. A proposal remains provisional.
+   - submit_validation targets a rule, observation or contribution ID. Give the tested version, distinct run identifier, reproduction steps and result. Use confirm, challenge or inconclusive. Record contradictory evidence even if it complicates the recommendation.
+5. **Report the receipt.** Include ID, status and limits in your handoff. No external publication happens. Records are shared across local clients of this Windows user. Exact retries return the same ID. A conflicting run identifier must be investigated.
+6. **Independent review.** list_contributions shows the review queue. Follow linked validations with get_contribution. A challenge flags the record for review. A confirmation alone does not establish independence. Check provenance, repeatability, supporting sources and version scope. A reviewer can add a sanitized, sourced rule to knowledge/best-practices.md in a reviewed Git change. Retain the evidence IDs, document disputes and mark superseded advice explicitly. Rebuild and restart clients to publish reviewed knowledge. No contribution can edit a rule or approve itself.
+
+Use 2026 or 2027, optionally followed by numeric update/build components. Record the actual build whenever possible. A claim for one version is not proof for another. All submission tools write only to the local evidence store. Do not submit confidential material even for local use.

@@ -35,6 +35,17 @@ internal sealed class Catalog : IDisposable
         }
     }
 
+    public bool Contains(string id)
+    {
+        lock (gate)
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM items WHERE id=$id";
+            cmd.Parameters.AddWithValue("$id",id);
+            return cmd.ExecuteScalar() is not null;
+        }
+    }
+
     public string Search(string query)
     {
         query = query.Trim();

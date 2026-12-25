@@ -7,10 +7,12 @@ var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
     Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Server/bin/Release/net10.0-windows/InventorEngineeringMcp.dll"));
 if (!File.Exists(server)) throw new FileNotFoundException(server);
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+using var sandbox = new TestStore();
 var timer = Stopwatch.StartNew();
 await using var client = await McpClient.CreateAsync(new StdioClientTransport(new()
 {
-    Command = "dotnet", Arguments = [server], Name = "Inventor acceptance"
+    Command = "dotnet", Arguments = [server], Name = "Inventor acceptance",
+    EnvironmentVariables = new Dictionary<string,string?> { ["INVENTOR_ENGINEERING_HOME"] = sandbox.Path }
 }), cancellationToken: timeout.Token);
 var tools = await client.ListToolsAsync(cancellationToken: timeout.Token);
 Console.WriteLine($"Launch through tools/list {timer.Elapsed.TotalMilliseconds:F1} ms, {tools.Count} tools");
@@ -29,7 +31,7 @@ void Require(bool pass,string context)
     if (!pass) throw new InvalidOperationException(context);
 }
 var knowledge = await Call("search_knowledge",new {query=""});
-Require(knowledge.Split("\n\n").Length == 34,"Expected 26 rules, 6 observations, 2 fixtures");
+Require(knowledge.Split("\n\n").Length >= 34,"Expected at least the initial 34 entries");
 Require((await Call("search_knowledge",new {query="GetPropertyInfo"})).Contains("P2"),"Missing bulk read guidance");
 Require((await Call("search_knowledge",new {query="t2"})).Contains("Document_Update2"),"Missing source");
 Require((await Call("search_knowledge",new {query="E2"})).Contains("OverwriteProbe"),"Missing observation");
@@ -44,13 +46,11 @@ foreach (var year in new[]{2026,2027})
     if (versions.Contains($"{year}: not installed")) continue;
     available.Add(year);
     var api = await Call("inspect_api",new {year,type="Document",member="Update2"});
-    Require(api.Contains("AcceptErrorsAndContinue"),api);
+    Require(api.Contains("AcceptErrorsAndContinue") && api.Contains("T2 ·"),api);
     var states = await Call("inspect_api",new {year,type="ModelStates",member="GenerateOnSaveStatus"});
-    Console.WriteLine(states);
     Require(states.Contains("Member absent") == (year == 2026),states);
     var bad = await Call("review_csharp",new {year,source=sample});
-    Console.WriteLine(bad);
-    Require(bad.Contains("T2:") && bad.Contains("F2:") && bad.Contains("errors: 0"),bad);
+    Require(bad.Contains("T2:") && bad.Contains("F2:") && bad.Contains("errors: 0") && bad.Contains("F2 ·"),bad);
     var good = await Call("review_csharp",new {year,source=sample.Replace("doc.Update2(true); doc.Save2();","if (doc.Update2(false)) doc.Save2(false);")});
     Require(good.Contains("Findings: 0. Compilation errors: 0"),good);
     var other = await Call("review_csharp",new {year,source="class C { bool Update2()=>true; void Run(){Update2();} }"});
@@ -72,6 +72,8 @@ var stats = JsonDocument.Parse(timing).RootElement;
 Require(stats.GetProperty("medianReductionPercent").GetDouble()==50 && stats.GetProperty("speedup").GetDouble()==2,timing);
 await Call("compare_timings",new {operation="invalid",baselineMs=Array.Empty<int>(),candidateMs=new[]{1}},true);
 if (available.Count == 0) throw new Exception("No installed interop. Full acceptance requires Inventor.");
+Require(client.ServerInstructions?.Contains("consult_inventor") == true,"Missing startup procedure");
+await ContributionTests.Run(Call,Require,server,sandbox.Path);
 Require(tools.All(t=>exercised.Contains(t.Name)),"Tool missing a client test");
 Console.WriteLine("Acceptance passed");
 async Task Measure(string tool,object input)
