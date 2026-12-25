@@ -1,0 +1,7 @@
+bin/
+obj/
+artifacts/
+*.db*
+.vs/
+*.user
+.agent-local/
