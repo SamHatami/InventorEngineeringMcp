@@ -12,7 +12,17 @@ Apply these checks per consuming repo, agent client and supported Inventor versi
 4. The agent reads the contribution procedure. Reusable results are deduplicated and submitted with versioned evidence. A second fresh agent retrieves the ID on a related task. Routine work generates no spurious report. Only independent review can promote a rule.
 5. Demonstrate a failed check for a missing consultation, stale review or unavailable server. The repository must block silent success and require rerunning checks or an explicit reviewed exception. Verify the corrected case passes. Exclude customer content and raw traces from Git.
 
-Current scope covers isolated agent behavior and SDK tests. Live repository edits, native acceptance, cross-machine sharing and mandatory merge enforcement remain open.
+## Consuming repository trial
+
+Codex CLI 0.169.0 consulted both versions in a real project before returning the source for a new live regression fixture. The parent matched the reviewed helper to the returned source, applied it and ran the repository checks. The child could not run local shell commands. This establishes tool use under that configuration, without attributing it to a particular hook. An unrelated arithmetic task produced no Inventor calls.
+
+The local full gate checks for a prior consultation and a matching changed-file list and Git object IDs. It replays review_csharp against both versions. Negative tests rejected a missing consultation, stale content and an unavailable server. The save helper bound independently. For the test harness and session code, the operator recorded missing project references and ran full Release compilation. A separate fresh agent located and read a provisional host-selection observation by description.
+
+One licensed worker ran both versions sequentially against the same source. Inventor 2026.4 (30.40.43500.0000) and 2027.2 (31.20.33400.0000) both verified pre-cancellation, a clean named part save, dirty refusal, discarding the subsequent unsaved edit and reopening the accepted part number. Both processes exited with code zero. An earlier wrong-version activation was rejected before document work. The harness now verifies the requested executable when machine and effective registrations differ.
+
+The consuming branch passed its full Release gate on 86afbec5 with 5,706 tests passed, zero failed, 100 expected skips and no golden drift. The two licensed tests ran separately. The C# and PowerShell sources were identical to the native trial.
+
+This trial covers a local Codex workflow and one consuming branch. It does not establish server-side branch protection, unattended edits by the child, cross-machine sharing, a forced Update2 error or dependent-document behavior.
 
 ## v0.2 acceptance · 2026-12-25
 
