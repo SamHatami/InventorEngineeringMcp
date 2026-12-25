@@ -14,6 +14,7 @@ internal static class ContributionTests
         check(guidance.Contains("submit_validation") && guidance.Contains("find_similar_findings"),guidance);
         var consult = await Call("consult_inventor",new {task="IDW drawing refresh",year=2027});
         check(consult.Contains("D1") && consult.Contains("D2"),consult);
+        check(consult.Contains("review_csharp") && consult.Contains("get_contribution_guidelines"),consult);
         var exact = await Call("consult_inventor",new {task=" f2 "});
         check(exact.Contains("F2") && !exact.Contains("H1"),exact);
         await tool("consult_inventor",new {task="save",year=2024},true);

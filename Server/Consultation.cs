@@ -48,7 +48,7 @@ internal sealed class Consultation(Catalog catalog, ContributionStore store)
             targetYear = year,
             guidance = ids.Select(catalog.Search),
             provisional = store.Related(task,ids),
-            next = "Check signatures and version scope. Test success, cancellation, failure and reopen as applicable. Read get_contribution_guidelines before finishing. Provisional records require review."
+            next = Procedure.Instructions
         });
     }
 }

@@ -1,6 +1,6 @@
 # Inventor Engineering MCP
 
-Version 0.2.0 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. Tools require no network, document access or Inventor licence.
+Version 0.3.0-preview.1 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. Tools require no network, document access or Inventor licence.
 
 ## Install on Windows
 
@@ -37,6 +37,17 @@ Rerun the installer after upgrades. It saves changed originals under `$CODEX_HOM
 For another stdio client configure command `dotnet` with that absolute DLL path as its only argument. Start a fresh client session. Ask it to inspect Document.Update2 for 2026 and search for T2. The optional [skill](.agents/skills/inventor-engineering/SKILL.md) describes the workflow. Keep the existing Autodesk integration separate.
 
 To upgrade, close clients using this checkout, update the repository, rebuild and rerun acceptance. The registration remains valid at the same path. Remove with `codex mcp remove inventor-engineering`. If tools are missing, confirm the absolute DLL path and run acceptance from the same user account. If inspection fails, check inventor_versions and the selected Autodesk installation.
+
+### Fresh agent acceptance
+
+After building and installing, run the following in PowerShell 7.5+. Each command uses a new Codex session, consumes model usage and places an isolated inbox under the user's temporary directory. The compatibility case expects both installed interops. Keep temporary logs private. The runner checks completed tool events and fails when required evidence is missing.
+
+```powershell
+./Tests/Test-Agent.ps1 -Case Review
+./Tests/Test-Agent.ps1 -Case Compatibility
+```
+
+See the [live repository acceptance criteria](ACCEPTANCE.md#live-repository-definition-of-done) before claiming adoption.
 
 ## Contribution workflow
 

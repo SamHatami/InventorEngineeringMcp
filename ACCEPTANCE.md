@@ -1,4 +1,20 @@
-# v0.2 acceptance · 2026-12-25
+# v0.3 preview · 2026-12-26
+
+Fresh Codex CLI agents worked in empty temporary directories. Neither task named the MCP. The initial review consulted and checked signatures but skipped review_csharp. After updating the instructions, the review detected T2 and F2 with no binding errors, then checked the proposed correction. Replay rejected the original trace. Another agent compared installed ModelStates.GenerateOnSaveStatus metadata, checked for duplicates and saved a provisional receipt. A separate SDK client retrieved the versioned evidence. The CLI shell could not open local instructions in these runs. Tool calls succeeded. These checks do not isolate the effect of the hook or prove compliance in a consuming project.
+
+## Live repository definition of done
+
+Apply these checks per consuming repo, agent client and supported Inventor version. Use a disposable branch with a real, scoped change. Record the revision, client, MCP build, interop versions and check results. Retain sanitized evidence only.
+
+1. A fresh agent receives a normal task without a tool reminder. Its successful consultation precedes the first Inventor edit. An unrelated task triggers no Inventor action.
+2. The agent checks target signatures and reviews the actual changed C# with review_csharp. A known unsafe fixture is flagged. The corrected code has no unexplained diagnostics or binding errors. Review ownership, rollback and error paths manually.
+3. The same revision passes the consuming project's Release build, tests and merge gate. For host-dependent behavior, verify the affected operation in an isolated licensed session on each supported host. Check failure, cancellation, persisted state and reopen as applicable. Record fixture and limits.
+4. The agent reads the contribution procedure. Reusable results are deduplicated and submitted with versioned evidence. A second fresh agent retrieves the ID on a related task. Routine work generates no spurious report. Only independent review can promote a rule.
+5. Demonstrate a failed check for a missing consultation, stale review or unavailable server. The repository must block silent success and require rerunning checks or an explicit reviewed exception. Verify the corrected case passes. Exclude customer content and raw traces from Git.
+
+Current scope covers isolated agent behavior and SDK tests. Live repository edits, native acceptance, cross-machine sharing and mandatory merge enforcement remain open.
+
+## v0.2 acceptance · 2026-12-25
 
 The Release build with locked dependencies finished without warnings or errors. The official .NET MCP client launched the published DLL over stdio, negotiated the protocol and exercised all 17 tools. Run the [installation checks](README.md#install-on-windows) to repeat.
 
