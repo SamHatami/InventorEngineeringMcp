@@ -1,3 +1,28 @@
+# v0.7.0 · 2026-12-26
+
+Windows, Inventor Professional 2027.2 build 31.20.33400.0. Locked Release builds, the 24-tool SDK suite, recovery rejection tests and evidence exchange passed. The installed reviewer reported zero compilation errors and zero findings for the linked document operator. The [operating guide](LINKED.md) explains the test setup and limitations.
+
+## Model states and BOMs
+
+The generated Tank assembly contains six different part files and four instances of the leg. A parent IAM places two Tanks. A custom Single state suppresses one. The IDW has five views and an attached dimension for the leg. The test edited one shared physical leg from 1030 to 1100 mm. It verified the primary drawing and reloaded the top assembly separately to audit both states.
+
+| Parent state | Structured Tank count | Legs per Tank | Parts-only leg count | Initial volume cm³ | Reopened volume cm³ |
+|---|---:|---:|---:|---:|---:|
+| Primary | 2 | 4 | 8 | 716150.164 | 717985.106 |
+| Single | 1 | 4 | 4 | 358075.082 | 358992.553 |
+
+Each state retained seven structured and six parts-only rows. The operator checked all extended quantities, state names and volume deltas. The live fixture loaded ten document objects for nine physical files. The top-level factory and member shared one IAM path. Updating the member explicitly when stale resolved a failed health check. An independent COM read verified primary volume, both BOM views, the updated 1100 mm dimension and fresh drawing views. Local provisional receipts are C-302b58f8b1694ef9bfb88f215c80c8ce and C-ac470b55615f49b59cb27579ba338580.
+
+## Repeatable native regression
+
+The runner uses separate Inventor sessions to prepare and validate nested fixtures. A development run that reused the authoring session retained eight referenced documents. The fresh-session boundary prevents that state from influencing acceptance. A separate startup hang while creating an empty assembly was stopped before the controlled failure case. The regression matrix includes the standard broker, flat Tank, managed save interruption, multi-state Tank and an explicitly enabled process-loss case. The fixture inputs are generated engineering benchmarks. No customer files are distributed.
+
+The [final run](evidence/2027-2-regression.json) passed nine stages in nine private hosts. Eight exited normally with code zero. The only nonzero exit was the intentional termination after the copied part save, before any assembly save. The supervisor verified its process handle, window PID, exact document set and active drawing first. The broker reported an uncertain outcome. Only the copied leg changed. A new process made a sibling copy using the original input hashes, obtained a new preview and verified the four saves. The incomplete copy stayed unchanged. See [interruption](evidence/2027-2-interruption.jsonl), [recovery](evidence/2027-2-recovery.jsonl) and [state checks](evidence/2027-2-states.jsonl). Importing these batches twice retained 23 distinct observations.
+
+In this run the final multi-state preview took 3135 ms and the verified apply took 8790 ms. The nested reapply after process loss took 3514 ms. That time excludes process restart, preparing copies and preview. The full recovery stage took 40.15 s including startup, validation and shutdown. Individual timings are observations on this workstation.
+
+Earlier runs that passed file checks produced Windows Application Error records in AcPal.dll at shutdown. They are excluded from acceptance. The revised runner requires normal exit codes and initializes the nested worker with a clean child assembly before the first IDW. No corresponding application error was found for the final run. This is a tested sequence, not a root-cause diagnosis. The standalone host owner must follow the same startup guidance. The test does not cover power loss, interruption inside a file write, substitute states, child model-state edits or merged BOM rows. Local provisional receipts are C-2707911421164b3caa80ae79269abaa8 and C-8d60aac2f9ac4a1ab888010fbad17558.
+
 # v0.6.0 · 2026-12-26
 
 Windows, Inventor Professional 2027.2 build 31.20.33400.0. Locked Release builds and the 24-tool SDK suite passed. The linked operator source passed the installed review tool with zero findings and zero binding errors. The test used two independent stdio clients, an isolated Inventor worker and a private copy of a generated Tank benchmark. [Operating procedure](LINKED.md) · [16 sanitized observations](evidence/2027-2-nested.jsonl).

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 // Separate operator process. The stdio server has no interop reference.
-if(args is not ["--copy-and-save" or "--recover" or "--test-fail-after-part",var host,var directory]
+if(args is not ["--copy-and-save" or "--recover" or "--test-fail-after-part" or "--test-pause-after-part",var host,var directory]
     || !int.TryParse(host,out var pid))
     throw new ArgumentException("Expected --copy-and-save PID dedicated-local-folder or --recover PID incomplete-run");
 var supplied=new DirectoryInfo(directory);
@@ -33,7 +33,7 @@ var marker=Path.Combine(root,".ie-pending");
 File.WriteAllText(marker,baseline);
 var files=inputs.Select(x=>x.CopyTo(Path.Combine(root,x.Name),false).FullName).ToArray();
 if(Manifest(files)!=baseline) throw new InvalidDataException("Copy mismatch");
-var job=new LinkedJob(pid,root,files,args[0]=="--test-fail-after-part",()=>
+var job=new LinkedJob(pid,root,files,args[0]=="--test-fail-after-part",args[0]=="--test-pause-after-part",()=>
 {
     if(Manifest(Inputs().Select(f=>f.FullName))!=baseline || File.ReadAllText(marker)!=baseline)
         throw new InvalidDataException("Source changed during run");
@@ -53,7 +53,7 @@ static string Manifest(IEnumerable<string> paths)
     return System.Text.Json.JsonSerializer.Serialize(entries);
 }
 
-sealed class LinkedJob(int pid,string root,string[] files,bool fault,Action verify)
+sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,Action verify)
 {
     sealed record Plan(LiveRequest Input,string Ticket,DateTime Expires,string Signature,Reading Before);
     Plan? pending;
@@ -106,7 +106,7 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,Action veri
         object? result=null;
         var worker=new Thread(()=>
         {
-            var set=new DocumentSet(pid,files,Path.Combine(root,input.File),Model(".idw"),input.Parameter,fault);
+            var set=new DocumentSet(pid,files,Path.Combine(root,input.File),Model(".idw"),input.Parameter,fault,pause);
             try
             {
                 result=plan==null ? set.Preview() : set.Apply(plan.Before,input.Mm,plan.Expires);

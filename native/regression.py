@@ -1,0 +1,146 @@
+"""Run within a licensed, exclusive site worker with an external timeout."""
+import argparse
+import gc
+import hashlib
+import os
+import json
+from pathlib import Path
+import subprocess as sp
+import sys
+import tempfile
+import time
+import win32com.client
+import win32process
+
+native = Path(__file__).resolve().parent
+exe = Path(r'C:\Program Files\Autodesk\Inventor 2027\Bin\Inventor.exe')
+parser = argparse.ArgumentParser()
+parser.add_argument('source', type=Path)
+parser.add_argument('scratch', type=Path)
+parser.add_argument('--include-host-loss', action='store_true')
+args = parser.parse_args()
+if not __debug__ or not exe.is_file():
+    raise RuntimeError('Requires Python assertions and Inventor 2027')
+root = Path(tempfile.mkdtemp(dir=args.scratch.resolve()))
+print('Run directory', root, flush=True)
+results = []
+
+def idle():
+    check = sp.run(['pwsh','-NoProfile','-Command',
+        'if(Get-Process -Name Inventor -ErrorAction SilentlyContinue){exit 1} else {exit 0}'])
+    if check.returncode:
+        raise RuntimeError('Another Inventor process exists')
+
+def connect(proc):
+    for _ in range(90):
+        assert proc.poll() is None
+        try:
+            app = win32com.client.GetActiveObject('Inventor.Application')
+            if win32process.GetWindowThreadProcessId(app.MainFrameHWND)[1] == proc.pid and app.Ready:
+                return app
+        except Exception:
+            pass
+        time.sleep(1)
+    raise TimeoutError('Private host did not become ready')
+
+def check_loss(proc, app, scratch, client):
+    deadline = time.monotonic()+120
+    while time.monotonic()<deadline and client.poll() is None:
+        location = scratch/'run.txt'
+        if location.exists():
+            copy = (scratch/'input'/location.read_text()).resolve()
+            assert copy.parent == scratch/'input' and copy.name.startswith('run-')
+            signal = copy/'.test-checkpoint'
+            if signal.exists() and signal.read_text()==str(proc.pid):
+                assert (copy/'.ie-pending').is_file() and not (copy/'.ie-verified').exists()
+                expected = {p.resolve() for p in copy.iterdir() if p.suffix.lower() in ('.iam','.ipt','.idw')}
+                assert win32process.GetWindowThreadProcessId(app.MainFrameHWND)[1]==proc.pid
+                assert len(expected)==9 and {Path(d.FullFileName).resolve() for d in app.Documents}==expected
+                assert Path(app.ActiveDocument.FullFileName).resolve() == copy/'Tank.idw'
+                assert proc.poll() is None
+                # Only this launcher owns the process handle. Never terminate by name or supplied PID.
+                proc.kill()
+                assert proc.wait(20)!=0
+                print('Confirmed private Inventor exit after IPT save',flush=True)
+                return
+        time.sleep(.2)
+    raise RuntimeError('Checkpoint not reached')
+
+def run(case, scratch, stage="verify"):
+    idle()
+    started=time.monotonic()
+    info=sp.STARTUPINFO()
+    info.dwFlags|=sp.STARTF_USESHOWWINDOW
+    info.wShowWindow=sp.SW_HIDE
+    proc=sp.Popen([exe],startupinfo=info)
+    app=None
+    ok=False
+    try:
+        app=connect(proc)
+        assert app.SoftwareVersion.DisplayVersion=='2027.2' and not app.Documents.Count
+        time.sleep(8)
+        print("Private host ready",proc.pid,flush=True)
+        script={'standard':'test_broker.py','flat':'test_linked.py'}.get(case,'test_nested.py')
+        argv=[sys.executable,'-X','utf8','-u',native/script,str(proc.pid)]
+        if case!='standard':
+            argv.append(args.source.resolve())
+        argv.append(scratch)
+        if script=='test_nested.py':
+            argv.append(case)
+        print('Running',case,stage,proc.pid,flush=True)
+        client=sp.Popen(argv,env={**os.environ,'IE_REGRESSION_STAGE':stage})
+        deliberate = case=='interrupt' and stage=='verify'
+        if deliberate:
+            check_loss(proc,app,scratch,client)
+        assert client.wait(220)==0
+        if case!='interrupt' and stage=='verify':
+            assert not app.Documents.Count
+        ok=True
+    finally:
+        if app is not None and proc.poll() is None:
+            assert win32process.GetWindowThreadProcessId(app.MainFrameHWND)[1]==proc.pid
+            if app.Documents.Count:
+                assert all(d.FullFileName and Path(d.FullFileName).resolve().is_relative_to(root) for d in app.Documents)
+                app.Documents.CloseAll(False)
+            assert all(d.FullFileName and Path(d.FullFileName).resolve().is_relative_to(root) for d in app.Documents)
+            if not app.Documents.Count:
+                app.SilentOperation=False
+                time.sleep(2)
+            else:
+                app.SilentOperation=True
+            app.Quit()
+            app=None
+            gc.collect()
+            proc.wait(90)
+        idle()
+        expected_loss = case=='interrupt' and stage=='verify'
+        ok=ok and (proc.returncode!=0 if expected_loss else proc.returncode==0)
+        results.append(dict(case=case,stage=stage,passed=ok,exitCode=proc.returncode,
+                            expectedLoss=expected_loss,seconds=round(time.monotonic()-started,2)))
+        (root/'results.json').write_text(json.dumps(results,indent=2))
+    if not ok:
+        raise RuntimeError(f"Unexpected {case} host exit {proc.returncode}")
+    time.sleep(3)
+
+def hashes(folder):
+    return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.iterdir()
+            if p.is_file() and p.suffix.lower() in ('.ipt','.iam','.idw')}
+
+baseline=hashes(args.source)
+if args.include_host_loss:
+    private=root/'host-loss'
+    private.mkdir()
+    run('interrupt',private,'prepare')
+    originals=hashes(private/'input')
+    run('interrupt',private)
+    assert hashes(private/'input')==originals
+    run('resume',private)
+    assert hashes(args.source)==baseline
+for case in ('multi','nested','flat','standard'):
+    scratch=root/case
+    scratch.mkdir()
+    if case in ('nested','multi'):
+        run(case,scratch,'prepare')
+    run(case,scratch)
+    assert hashes(args.source)==baseline
+print('PASS',results)

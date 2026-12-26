@@ -1,4 +1,4 @@
-# Linked model changes in v0.6
+# Linked model changes in v0.7
 
 Use this operator when one feature-driving length must change in a **private copy** of an Inventor project with a single top-level assembly. It checks the part, assembly and projected drawing before saving. For in-memory work on an already open document, use the [standard broker](LIVE.md).
 
@@ -15,7 +15,9 @@ dotnet Tests/bin/Release/net10.0-windows/Tests.dll artifacts/server/InventorEngi
 
 Follow the [site worker and licence procedure](native/README.md). Start one isolated, empty, signed-in Inventor Professional 2027.2 session on build 31.20.33400.0. Stop the standard broker first. Disable competing raw Autodesk clients. Use a dedicated test account or exclusive workstation. The current-user pipe trusts clients under the same Windows account. Leave the host untouched while the operator runs.
 
-Use only trusted, disposable models with no external automation. Opening a document can run installed add-ins or embedded rules. Reference checks happen after opening. This operator does not sandbox Inventor. Choose a local folder with one IDW, the parent IAM, any nested IAM files and all referenced IPTs together in the same folder. The IDW must reference the IAM. Only top-level assembly and target-part views are supported. Avoid unrelated files, external references, unresolved references, iParts, Content Center parts and multiple model states. Use clean files in the current format.
+**Initialize a fresh private host with a 3D assembly first.** Before launching the linked operator, open a known clean, disposable child IAM, verify it is current and references only the local test files, then close it without saving and confirm zero open documents. Repeat this step in a new recovery session using the unchanged input assembly. The automated test performs this preparation. The standalone operator expects the host owner to do it before connecting. Opening a linked drawing as the first model in a cold session preceded several AcPal.dll faults at shutdown on the test workstation. A blank drawing did not reliably prevent this. Verify exit codes and application errors even when the file checks pass.
+
+Use only trusted, disposable models with no external automation. Opening a document can run installed add-ins or embedded rules. Reference checks happen after opening. This operator does not sandbox Inventor. Choose a local folder with one IDW, the parent IAM, any nested IAM files and all referenced IPTs together in the same folder. The IDW must reference the IAM. Only top-level assembly and target-part views are supported. Avoid unrelated files, external references, unresolved references, iParts, Content Center parts, substitute states and child files with multiple model states. For a multi-state parent follow the additional requirements below. Use clean files in the current format.
 
 ```powershell
 $ownedPid = Read-Host 'Verified Inventor PID'
@@ -45,6 +47,12 @@ Drawing dimensions must be [attached](https://help.autodesk.com/cloudhelp/2027/E
 
 A signature cannot certify every curve or annotation. A valid edit with unchanged volume or no visible assembly change is deliberately rejected. Use separate engineering checks before releasing any design. The [sanitized history](LIVE.md#share-observations) records operation timings and outcomes. Detailed geometry stays in the client response.
 
+## Multi-state parent assemblies
+
+These edits affect a **shared physical part** across all parent configurations. The operator does not author per-state overrides. Review every state in the preview. Require the primary state on top-level drawing views. The parent may have ordinary custom states with suppressed occurrences. Keep the referenced files together and enable the structured BOM at all levels and the [parts-only BOM](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/BOM_PartsOnlyViewEnabled.htm). Use ordinary additive components with integer quantities and no assembly cuts through the edited feature.
+
+Inventor can load a [model-state factory and member](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/ModelStates_Overview.htm) for one parent path. The operator checks both and uses the factory for the save graph. It updates stale members before checking the drawing. It opens the copied parent separately to [activate](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/ModelState_Activate.htm) each state and discards activation changes. This audit runs during preview, preflight and after reopening. It verifies active state names on both BOM views, reconciles parts-only counts against extended hierarchical counts, and compares each state's quantities before and after the edit. The state volume delta must agree with the shared part volume delta times the occurrence count. Unverified copies stay pending if the post-save audit fails.
+
 ## Recover an interrupted run
 
 Every new run starts with a local `.ie-pending` manifest of the source CAD filenames and SHA-256 digests. Only a successful reopen comparison and unchanged source set allow the operator to rename the marker to `.ie-verified`. This indicates successful validation at that time. It does not certify later changes. Treat missing or pending markers as unverified. Keep manifests private.
@@ -56,6 +64,18 @@ dotnet artifacts/linked/Linked.dll --recover $ownedPid $incompleteRun
 ```
 
 Recovery checks the source folder immediately above the run against its saved manifest. A mismatch or verified run blocks recovery. The operator makes a fresh sibling copy and leaves the failed one untouched. Obtain a new preview and authorization. No prior ticket is reused and no edit is automatically replayed. A partial set is never merged into the originals. This is application-level recovery, with no guarantee against disk failure or concurrent modification.
+
+## Run the regression suite
+
+Build the standard server, tests and linked operator from one revision. Use the site queue, licence lock and watchdog on an idle Windows test workstation. The suite itself starts private Inventor sessions. Do not start Inventor beforehand. Use a generated six-part Tank benchmark directory with the matching V12 reopen-control IAM. Create a separate writable scratch directory.
+
+```powershell
+python -u native/regression.py $fixtureSource $scratchDirectory
+```
+
+The runner exercises the standard 51-occurrence case, flat Tank, nested Tank with a managed failure, and a two-state Tank with both BOM views. It uses separate preparation and validation processes for nested and multi-state models, checks fixture hashes and requires exit code zero for every normal session. The local results.json records each case and elapsed seconds including host startup and shutdown. Detailed logs can contain private paths. Do not publish raw logs.
+
+Only during an authorized destructive test on an exclusive disposable worker, append `--include-host-loss`. This adds three launches for fixture preparation, interruption and recovery. The interruption case stops at a local test-only checkpoint after the IPT save. The supervisor verifies its own process handle, window PID, exact nine-file document set, active drawing and pending marker before forcibly terminating that private host. The next launch recovers into fresh copies and verifies the reopened result. The MCP tools expose no host termination command. Recovery remains an operator decision outside this test. Never reuse interrupted files as valid inputs.
 
 ## Repeat the acceptance case
 

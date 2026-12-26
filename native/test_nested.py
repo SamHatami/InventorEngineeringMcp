@@ -3,7 +3,9 @@ from pathlib import Path
 import subprocess as sp
 import os,hashlib,time,sys,shutil,tempfile
 import win32com.client,win32process
-if len(sys.argv)!=4 or not __debug__:
+mode=sys.argv[4] if len(sys.argv)==5 else 'nested'
+stage=os.environ.get('IE_REGRESSION_STAGE','standalone')
+if mode not in ('nested','multi','interrupt','resume') or len(sys.argv) not in (4,5) or not __debug__:
     raise RuntimeError("Expected owned PID, fixture source and scratch folder")
 pid=str(int(sys.argv[1]))
 a=win32com.client.GetActiveObject('Inventor.Application')
@@ -11,12 +13,13 @@ assert win32process.GetWindowThreadProcessId(a.MainFrameHWND)[1]==int(pid)
 assert a.Ready and a.SoftwareVersion.DisplayVersion=='2027.2' and a.Documents.Count==0
 base=Path(__file__).resolve().parents[1]
 source=Path(sys.argv[2]).resolve()
-root=Path(tempfile.mkdtemp(dir=Path(sys.argv[3]).resolve()))
+work=Path(sys.argv[3]).resolve()
+root=work if stage!='standalone' or mode in ('interrupt','resume') else Path(tempfile.mkdtemp(dir=work))
 folder=root/'input'
-folder.mkdir()
+folder.mkdir(exist_ok=mode=='resume' or stage=='verify')
 names=['HEAD-BOTTOM','HEAD-TOP','NOZ-N1','SHELL-C1','SHELL-C2','SUP-LEGS']
 for name in [x+'.ipt' for x in names]+['V12-reopen-control.iam']:
-    shutil.copyfile(source/name,folder/name)
+    if mode!="resume" and stage!="verify":shutil.copyfile(source/name,folder/name)
 server=base/'artifacts/linked/InventorEngineeringMcp.dll'
 tests=base/'Tests/bin/Release/net10.0-windows/Tests.dll'
 home=root/('profile'+pid)
@@ -28,11 +31,28 @@ def prepare():
     asm=win32com.client.Dispatch(a.Documents.Add(12291,'',True))
     instance=asm.ComponentDefinition.Occurrences.Add(str(child),a.TransientGeometry.CreateMatrix())
     instance.Grounded=True
+    if mode=='multi':
+        shift=a.TransientGeometry.CreateMatrix()
+        shift.SetTranslation(a.TransientGeometry.CreateVector(300,0,0))
+        second=asm.ComponentDefinition.Occurrences.Add(str(child),shift)
+        second.Grounded=True
+        asm.SaveAs(str(folder/'Parent.iam'),False)
+        states=asm.ComponentDefinition.ModelStates
+        states.MemberEditScope=57601
+        alternate=states.Add('Single')
+        alternate.Activate()
+        second.Suppress()
+        asm.Save2(False)
+        states.Item(1).Activate()
     bom=asm.ComponentDefinition.BOM
     bom.StructuredViewFirstLevelOnly=False
     bom.StructuredViewEnabled=True
+    if mode=='multi':
+        bom.PartsOnlyViewEnabled=True
+        bom.HideSuppressedComponentsInBOM=True
     assert asm.Update2(False)
-    asm.SaveAs(str(folder/'Parent.iam'),False)
+    if mode=='multi':asm.Save2(False)
+    else:asm.SaveAs(str(folder/'Parent.iam'),False)
     structured=next(v for v in bom.BOMViews if v.ViewType==62466)
     print('rows',[(r.ItemNumber,r.ItemQuantity,r.ComponentDefinitions.Item(1).Document.DisplayName) for r in structured.BOMRows.Item(1).ChildRows])
     try:
@@ -66,11 +86,31 @@ def prepare():
             d.SaveAs(str(folder/'Tank.idw'),False)
         finally:d.Close(True)
     finally:asm.Close(True)
-prepare()
+if mode!='resume' and stage!='verify':
+    old=a.SilentOperation
+    try:
+        a.SilentOperation=True
+        prepare()
+    finally:a.SilentOperation=old
+if stage=='prepare':
+    assert all(Path(doc.FullFileName).parent==folder for doc in a.Documents)
+    print('Fixture ready for cold reopen')
+    sys.exit(0)
 if a.Documents.Count:
     assert all(Path(doc.FullFileName).parent==folder for doc in a.Documents)
-    a.Documents.CloseAll(True)
+    a.Documents.CloseAll(False)
 assert not a.Documents.Count
+# Establish a model context before the first IDW in this fresh session.
+# Use the known child, never the incomplete parent or its changed IPT.
+if stage=='verify':
+    seed=a.Documents.Open(str(folder/'V12-reopen-control.iam'),True)
+    try:
+        assert all(Path(d.FullFileName).parent==folder for d in a.Documents)
+        assert not seed.RequiresUpdate
+    finally:
+        seed.Close(True)
+    del seed
+    assert not a.Documents.Count
 original=hashes(folder)
 def run(mode,location,phase):
     proc=sp.Popen(['dotnet',server.parent/'Linked.dll',mode,pid,location],stdin=sp.PIPE,stderr=sp.PIPE,text=True)
@@ -80,6 +120,7 @@ def run(mode,location,phase):
         assert line.startswith('Private copies in ')
         out=Path(line.removeprefix('Private copies in '))
         assert out.parent==folder
+        if phase=='interrupt':(root/'run.txt').write_text(out.name)
         os.environ['IE_TEST_PRIVATE_COPY']=str(out)
         msg=proc.stderr.readline()
         print(msg)
@@ -88,17 +129,27 @@ def run(mode,location,phase):
     finally:
         print(proc.communicate('stop\n',timeout=40)[1])
         assert original==hashes(folder)
-    assert proc.returncode==0 and a.Documents.Count==0
+    assert proc.returncode==0 and (phase=='interrupt' or a.Documents.Count==0)
     return out
 
-failed=run('--test-fail-after-part',folder,'fault')
-snapshot=hashes(failed)
-assert '.ie-pending' in snapshot and '.ie-verified' not in snapshot
-assert [k for k,v in original.items() if snapshot[k]!=v]==['SUP-LEGS.ipt']
-print('Confirmed isolated partial save')
-time.sleep(2)
-out=run('--recover',failed,'nested')
-assert failed!=out and hashes(failed)==snapshot
+if mode=='multi':
+    out=run('--copy-and-save',folder,'multi')
+else:
+    if mode=='resume':
+        failed=folder/(root/'run.txt').read_text()
+        assert failed.parent==folder
+    elif mode=='interrupt':
+        failed=run('--test-pause-after-part',folder,'interrupt')
+    else:
+        failed=run('--test-fail-after-part',folder,'fault')
+    snapshot=hashes(failed)
+    assert '.ie-pending' in snapshot and '.ie-verified' not in snapshot
+    assert [k for k,v in original.items() if snapshot[k]!=v]==['SUP-LEGS.ipt']
+    print('Confirmed isolated partial save')
+    if mode=='interrupt':sys.exit(0)
+    time.sleep(2)
+    out=run('--recover',failed,'nested')
+    assert failed!=out and hashes(failed)==snapshot
 assert (out/'.ie-verified').exists() and not (out/'.ie-pending').exists()
 assert all(hashes(out)[k]==v for k,v in original.items() if k.endswith('.ipt') and k!='SUP-LEGS.ipt')
 d=win32com.client.Dispatch(a.Documents.Open(str(out/'Tank.idw'),True))
@@ -107,7 +158,7 @@ try:
     p=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('SUP-LEGS.ipt'))
     asm=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('Parent.iam'))
     assert abs(p.ComponentDefinition.Parameters.Item('d0').Value-110)<1e-6
-    assert abs(asm.ComponentDefinition.MassProperties.Volume-358992.552852)<.01
+    assert abs(asm.ComponentDefinition.MassProperties.Volume-(2 if mode=="multi" else 1)*358992.552852)<.01
     assert all(v.UpToDate and v.IsUpdateComplete for v in d.ActiveSheet.DrawingViews)
     dim=d.ActiveSheet.DrawingDimensions.Item(1)
     assert dim.Attached and not dim.ModelValueOverridden and abs(dim.ModelValue-110)<1e-6
@@ -116,6 +167,10 @@ try:
     assert rows.Count==6
     leg=next(r for r in rows if r.ComponentDefinitions.Item(1).Document.FullFileName.endswith('SUP-LEGS.ipt'))
     assert leg.ItemQuantity==4
+    if mode=='multi':
+        assert bom.BOMRows.Item(1).ItemQuantity==2
+        parts=next(v for v in asm.ComponentDefinition.BOM.BOMViews if v.ViewType==62467)
+        assert next(r for r in parts.BOMRows if r.ComponentDefinitions.Item(1).Document.FullFileName.endswith('SUP-LEGS.ipt')).ItemQuantity==8
     print('Independent dimension and BOM',dim.ModelValue,leg.ItemQuantity)
     assert d.ActiveSheet.DrawingViews.Count==5
     assert abs(d.ActiveSheet.DrawingViews.Item(5).Width-5.50)<1e-5

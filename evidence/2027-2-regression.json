@@ -1,0 +1,74 @@
+[
+  {
+    "case": "interrupt",
+    "stage": "prepare",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 34.11
+  },
+  {
+    "case": "interrupt",
+    "stage": "verify",
+    "passed": true,
+    "exitCode": 1,
+    "expectedLoss": true,
+    "seconds": 26.62
+  },
+  {
+    "case": "resume",
+    "stage": "verify",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 40.15
+  },
+  {
+    "case": "multi",
+    "stage": "prepare",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 30.25
+  },
+  {
+    "case": "multi",
+    "stage": "verify",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 44.48
+  },
+  {
+    "case": "nested",
+    "stage": "prepare",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 26.78
+  },
+  {
+    "case": "nested",
+    "stage": "verify",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 49.56
+  },
+  {
+    "case": "flat",
+    "stage": "verify",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 40.76
+  },
+  {
+    "case": "standard",
+    "stage": "verify",
+    "passed": true,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 39.8
+  }
+]

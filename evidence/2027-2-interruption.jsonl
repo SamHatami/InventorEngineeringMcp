@@ -1,0 +1,5 @@
+{"Id":"8f77c7ef-aeaa-4ecc-862e-eb70a7cb43b1","Utc":"2026-12-26T07:38:56.6405476+00:00","Operation":"apply_linked","Outcome":"inspect_before_retry","Build":"31.20.33400.0","Milliseconds":2023}
+{"Id":"42ea756b-9e19-4063-98bc-c67826e5fd53","Utc":"2026-12-26T07:38:54.6104673+00:00","Operation":"preview_linked","Outcome":"ok","Build":"31.20.33400.0","Milliseconds":1504}
+{"Id":"16fe8eb1-17bb-416a-b8c0-4f27cd7b3d16","Utc":"2026-12-26T07:38:53.0997703+00:00","Operation":"apply_linked","Outcome":"invalid_ticket","Build":"31.20.33400.0","Milliseconds":8}
+{"Id":"fc3d8d36-de3e-481d-9a43-b95b5a8bf0c4","Utc":"2026-12-26T07:38:53.0867218+00:00","Operation":"preview_linked","Outcome":"invalid_input","Build":"31.20.33400.0","Milliseconds":14}
+{"Id":"71b1728b-8176-4126-83bb-c92e07f90367","Utc":"2026-12-26T07:38:53.0358744+00:00","Operation":"status","Outcome":"ok","Build":"31.20.33400.0","Milliseconds":80}

@@ -29,7 +29,7 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> Apply(string ticket)=>Send(new("apply",Ticket:ticket));
 
     [McpServerTool(Name="preview_linked_change",Destructive=false)]
-    [Description("In a dedicated linked copy broker, open the private IDW/IAM/IPT set, measure a driving length and preview the bottom-up save order, structured BOM and drawing dimensions. Provide the IPT leaf name, parameter and positive whole mm. No source saves.")]
+    [Description("In a dedicated linked copy broker, open the private IDW/IAM/IPT set, measure a driving length and preview the bottom-up save order, per-state structured and parts-only BOMs for multi-state models and drawing dimensions. Provide the IPT leaf name, parameter and positive whole mm. No source saves.")]
     public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
 
     [McpServerTool(Name="apply_linked_change",Destructive=true,Idempotent=false)]
