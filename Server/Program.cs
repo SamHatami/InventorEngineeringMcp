@@ -8,6 +8,17 @@ if (args is ["--codex-hook"])
     return;
 }
 
+if (args is ["--broker",var pid,var directory,..] && (args.Length==3 || args is [_,_,_,"--allow-writes"]))
+{
+    await LiveBroker.Run(int.Parse(pid),directory,args.Length==4);
+    return;
+}
+if (args is ["--export-evidence" or "--import-evidence", var path])
+{
+    new ContributionStore().Exchange(args[0]=="--export-evidence",path);
+    return;
+}
+if(args.Length!=0) throw new ArgumentException("Invalid arguments");
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
     DisableDefaults = true, ContentRootPath = AppContext.BaseDirectory
@@ -19,5 +30,5 @@ builder.Services.AddSingleton<Consultation>();
 builder.Services.AddMcpServer(options => options.ServerInstructions = Procedure.Instructions)
     .WithStdioServerTransport()
     .WithTools<KnowledgeTools>().WithTools<InventorTools>().WithTools<MechanicalTools>()
-    .WithTools<TimingTools>().WithTools<ContributionTools>();
+    .WithTools<LiveTools>().WithTools<TimingTools>().WithTools<ContributionTools>();
 await builder.Build().RunAsync();

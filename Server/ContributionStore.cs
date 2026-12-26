@@ -3,7 +3,7 @@ using ModelContextProtocol;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-internal sealed class ContributionStore
+internal sealed partial class ContributionStore
 {
     private readonly string connectionString;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -20,6 +20,7 @@ internal sealed class ContributionStore
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = """
+            CREATE TABLE IF NOT EXISTS live(id TEXT PRIMARY KEY, payload TEXT NOT NULL, shared INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS records(
               id TEXT PRIMARY KEY, category TEXT NOT NULL, api TEXT NOT NULL, version TEXT NOT NULL,
               status TEXT NOT NULL, target TEXT, identity TEXT NOT NULL UNIQUE,

@@ -1,6 +1,6 @@
 # Inventor Engineering MCP
 
-Version 0.3.0-preview.1 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. Tools require no network, document access or Inventor licence.
+Version 0.4.0 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. The 17 offline tools require no network, document access or Inventor licence. Five additional tools support an [operator-run Inventor broker and evidence exchange](LIVE.md).
 
 ## Install on Windows
 
@@ -76,4 +76,4 @@ Clients under the same Windows account share `%LOCALAPPDATA%\InventorEngineering
 - [Native probes](native/README.md) are separate operator-run diagnostics. They can consume a licence and change COM registration. The MCP cannot launch them.
 - Snippet review binds a single C# compilation unit against framework and interop references. It never evaluates user code. Missing project references, dynamic dispatch and data flow after a result is stored can leave findings undetected. A clean snippet cannot certify an add-in.
 - Performance measurements are local round trips or caller-supplied data. Keep preparation, Apply and save separate. No CAD performance claims follow from MCP latency.
-- This version provides no live CAD editing, solution-wide enforcement or automatic scheduling.
+- Live writes are limited to an explicitly enabled, previewed, unsaved parameter edit. No solution-wide enforcement or automatic scheduling.

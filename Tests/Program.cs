@@ -9,7 +9,7 @@ if (!File.Exists(server)) throw new FileNotFoundException(server);
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 using var sandbox = new TestStore();
 var readback = args is [_, "--readback", _, _];
-var folder = readback ? Path.GetFullPath(args[2]) : sandbox.Path;
+var folder = args is [_, "--live",_,var home] ? home : args is [_, "--imported",var dest] ? dest : readback ? Path.GetFullPath(args[2]) : sandbox.Path;
 var timer = Stopwatch.StartNew();
 await using var client = await McpClient.CreateAsync(new StdioClientTransport(new()
 {
@@ -43,6 +43,66 @@ if (readback)
     Console.WriteLine("Independent receipt readback passed");
     return;
 }
+if (args is [_, "--live",var phase,_])
+{
+    async Task<JsonElement> Live(string name,object input,string? rejection=null)
+    {
+        var response=await Call(name,input);
+        var body=JsonDocument.Parse(response).RootElement;
+        Require(rejection==null ? body.GetProperty("ok").GetBoolean() :
+            body.GetProperty("error").GetString()==rejection,response);
+        Console.WriteLine($"{name} {rejection??"ok"}");
+        return rejection==null?body.GetProperty("value"):default;
+    }
+    var status=await Live("live_status",new {});
+    Require(status.GetProperty("tools").GetArrayLength()>=46,"catalogue incomplete");
+    var file="Test.ipt";
+    var edit=new {file,parameter="ProbeLength",mm=25};
+    await Live("inspect_live_document",new {file="../Test.ipt"},"invalid_input");
+    if(phase=="assembly")
+    {
+        var assembly=await Live("inspect_live_document",new {file="Test.iam"});
+        Require(assembly.GetProperty("components").GetArrayLength()==51 && assembly.GetProperty("components").EnumerateArray().All(c=>c.GetProperty("isGrounded").GetBoolean()),"missing occurrence");
+        await Live("preview_parameter_change",edit,"read_only");
+        return;
+    }
+    await using var other=await McpClient.CreateAsync(new StdioClientTransport(new()
+    {
+        Command="dotnet",Arguments=[server],Name="Independent",
+        EnvironmentVariables=new Dictionary<string,string?>{["INVENTOR_ENGINEERING_HOME"]=folder}
+    }),cancellationToken:timeout.Token);
+    var parallel=other.CallToolAsync("live_status",new Dictionary<string,object?>(),cancellationToken:timeout.Token).AsTask();
+    await Live("inspect_live_document",new {file});
+    Require((await parallel).Content.OfType<TextContentBlock>().Single().Text.Contains("\"ok\":true"),"parallel failed");
+    await Live("preview_parameter_change",new {file,parameter="ProbeLength",mm=0},"invalid_input");
+    await Live("preview_parameter_change",new {file,parameter="ProbeLength",mm=12},"unchanged");
+    var old=(await Live("preview_parameter_change",edit)).GetProperty("Ticket").GetString();
+    var ticket=(await Live("preview_parameter_change",edit)).GetProperty("Ticket").GetString();
+    await Live("apply_parameter_change",new {ticket=old},"invalid_ticket");
+    var applied=await other.CallToolAsync("apply_parameter_change",new Dictionary<string,object?>{{"ticket",ticket}},cancellationToken:timeout.Token);
+    var receipt=applied.Content.OfType<TextContentBlock>().Single().Text;
+    Require(receipt.Contains("\"verified\":true") && receipt.Contains("\"saved\":false"),receipt);
+    await Live("apply_parameter_change",new {ticket},"invalid_ticket");
+    await Live("preview_parameter_change",edit,"unsafe_part");
+    var history=await Call("live_history",new {limit=100});
+    Require(!history.Contains(file) && !history.Contains("ProbeLength") && history.Contains("invalid_ticket"),history);
+    Console.WriteLine(history);
+    return;
+}
+if(args is [_, "--imported",_])
+{
+    var imported=await Call("live_history",new {limit=100});
+    Require(JsonDocument.Parse(imported).RootElement.GetProperty("untrustedObservations").GetArrayLength()==16 && imported.Contains("\"imported\":true") && imported.Contains("invalid_ticket"),imported);
+    Console.WriteLine("Shared history readback passed");
+    return;
+}
+foreach(var (name,payload) in new (string,object)[]{
+    ("live_status",new {}),("inspect_live_document",new {file="Test.ipt"}),
+    ("preview_parameter_change",new {file="Test.ipt",parameter="ProbeLength",mm=12}),
+    ("apply_parameter_change",new {ticket="invalid"})})
+    Require((await Call(name,payload)).Contains("broker_unavailable"),name);
+await Call("live_history",new {limit=0},true);
+Require((await Call("live_history",new {})).Contains("broker_unavailable"),"Missing failure record");
 var knowledge = await Call("search_knowledge",new {query=""});
 Require(knowledge.Split("\n\n").Length >= 34,"Expected at least the initial 34 entries");
 Require((await Call("search_knowledge",new {query="GetPropertyInfo"})).Contains("P2"),"Missing bulk read guidance");

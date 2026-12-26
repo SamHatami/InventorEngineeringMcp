@@ -1,3 +1,13 @@
+# v0.4.0 · 2026-12-26
+
+Release build on Windows, locked restore, .NET SDK client over stdio. The published server listed 22 tools. Offline acceptance exercised every tool including a missing broker and invalid history limit. The [live procedure](LIVE.md) requires separate authorization.
+
+Inventor Professional 2027.2 build 31.20.33400.0 returned 46 tool names. A read-only session rejected an edit preview and returned 51 grounded occurrences from a two-page synthetic assembly. A write-enabled session accepted concurrent requests from two independent SDK processes sharing one broker. The first client previewed a 12 to 25 mm user parameter change and the second applied it. The tests rejected traversal, zero, unchanged value, superseded ticket, replay and a dirty document. Independent COM readback found 2.5 cm, dirty, with no pending update. Discard and reopen returned 1.2 cm. Zero open documents at cleanup.
+
+The first development runs exposed a pipe disposal error and a lock that prevented post-edit verification. Both were corrected before the successful [16-request batch](evidence/2027-2-broker.jsonl). That batch measured 233 ms for assembly info with occurrence states, 99 ms for part inspection, 114 and 116 ms for successful previews and 335 ms for one verified apply. These are individual broker round trips including wait, excluding startup, client transport to the MCP, logging and disk save. No speedup claim.
+
+The part contained an unused parameter. This does not demonstrate feature regeneration, drawing correctness, dependent saves, multi-state edits, arbitrary units, large customer workloads or safe coexistence with manual edits. Clients shared a Windows machine. Evidence transfer used separate profiles. No physical second workstation was tested. Run `pwsh -File Tests/Test-Exchange.ps1` after publishing to verify import, duplicate handling, rejected conflicts and malformed records, transaction rollback, SDK readback and exclusion from re-export.
+
 # v0.3 preview · 2026-12-26
 
 Fresh Codex CLI agents worked in empty temporary directories. Neither task named the MCP. The initial review consulted and checked signatures but skipped review_csharp. After updating the instructions, the review detected T2 and F2 with no binding errors, then checked the proposed correction. Replay rejected the original trace. Another agent compared installed ModelStates.GenerateOnSaveStatus metadata, checked for duplicates and saved a provisional receipt. A separate SDK client retrieved the versioned evidence. The CLI shell could not open local instructions in these runs. Tool calls succeeded. These checks do not isolate the effect of the hook or prove compliance in a consuming project.
