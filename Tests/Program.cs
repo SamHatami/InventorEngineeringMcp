@@ -3,6 +3,7 @@ using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
+if(args is ["--project",var items,var project]) { ProjectReview.Run(items,project); return; }
 var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
     Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Server/bin/Release/net10.0-windows/InventorEngineeringMcp.dll"));
 if (!File.Exists(server)) throw new FileNotFoundException(server);
@@ -320,6 +321,19 @@ foreach (var year in new[]{2026,2027})
     Require(bad.Contains("T2:") && bad.Contains("F2:") && bad.Contains("errors: 0") && bad.Contains("F2 ·"),bad);
     var good = await Call("review_csharp",new {year,source=sample.Replace("doc.Update2(true); doc.Save2();","if (doc.Update2(false)) doc.Save2(false);")});
     Require(good.Contains("Findings: 0. Compilation errors: 0"),good);
+    foreach(var (id,risk,safe) in new[]{
+        ("T1","m.StartTransaction((_Document)d,\"test\");","var t=m.StartTransaction((_Document)d,\"test\"); t.End();"),
+        ("H2","d.Close(true);","d.Close(false);"),
+        ("V1","b.OnExecute += x=>{};","b.OnExecute += handler; b.OnExecute -= handler;"),
+        ("H1","Task.Run(()=>d.DisplayName);","var name=d.DisplayName; Task.Run(()=>name);")})
+    {
+        foreach(var body in new[]{risk,safe})
+        {
+            var code="using Inventor; using System.Threading.Tasks; class C {void M(TransactionManager m,Document d,ButtonDefinition b,ButtonDefinitionSink_OnExecuteEventHandler handler){"+body+"}}";
+            var report=await Call("review_csharp",new {year,source=code});
+            Require(report.Contains("errors: 0") && (body==risk?report.Contains(id+":") && report.Contains("help.autodesk.com"):report.Contains("Findings: 0.")),report);
+        }
+    }
     var other = await Call("review_csharp",new {year,source="class C { bool Update2()=>true; void Run(){Update2();} }"});
     Require(other.Contains("Findings: 0"),other);
 }

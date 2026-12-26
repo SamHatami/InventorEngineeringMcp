@@ -17,7 +17,7 @@ internal sealed class InventorTools(Consultation consultation)
         consultation.Advice(type + "." + member);
 
     [McpServerTool(Name="review_csharp",ReadOnly=true,OpenWorld=false)]
-    [Description("Analyze supplied C# source against an installed Inventor interop. Include using directives and containing type. Checks ignored Update2 and implicit Save2 dependent saves. Returns binding errors separately. Never executes source.")]
+    [Description("Analyze supplied C# source against an installed Inventor interop. Include using directives and containing type. Checks Update2, Save2, discarded transactions, parameter Close(true), inline event handlers and Task.Run member access. Returns binding errors separately. Never executes source.")]
     public string Review(int year, string source) =>
         ReviewEngine.Analyze(Interop.For(year),source) + consultation.Advice(source);
 }
