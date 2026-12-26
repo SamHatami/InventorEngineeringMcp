@@ -37,7 +37,7 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
 
     [McpServerTool(Name="apply_linked_change",Destructive=true,Idempotent=false)]
-    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available, drawing dimensions and layout regressions, save, close and reopen. On any failure inspect the copies. Never retry automatically.")]
+    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available, drawing dimensions and layout regressions, save, close and reopen. Check fileEffects for verified CAD saves, backups and companion changes. Review companions separately. On any failure inspect the copies. Never retry automatically.")]
     public Task<string> ApplyLinked(string ticket)=>Send(new("apply_linked",Ticket:ticket));
 
     [McpServerTool(Name="live_history",ReadOnly=true,OpenWorld=false)]

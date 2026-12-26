@@ -1,4 +1,4 @@
-# Linked model changes in v1.1
+# Linked model changes in v1.2
 
 Use this operator when one feature-driving length must change in a **private copy** of an Inventor project with a single top-level assembly. It checks the part, assembly and projected drawing before saving. For in-memory work on an already open document, use the [standard broker](LIVE.md).
 
@@ -92,6 +92,20 @@ A signature cannot certify every curve or annotation. A valid edit with unchange
 These edits affect a **shared physical part** across all parent configurations. The operator does not author per-state overrides. Review every state in the preview. Require the primary state on top-level drawing views. The parent may have ordinary custom states with suppressed occurrences. Keep the referenced files together and enable the structured BOM at all levels and the [parts-only BOM](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/BOM_PartsOnlyViewEnabled.htm). Use ordinary additive components with integer quantities and no assembly cuts through the edited feature.
 
 Inventor can load a [model-state factory and member](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/ModelStates_Overview.htm) for one parent path. The operator checks both and uses the factory for the save graph. It updates stale members before checking the drawing. It opens the copied parent separately to [activate](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/ModelState_Activate.htm) each state and discards activation changes. This audit runs during preview, preflight and after reopening. It verifies active state names on both BOM views, reconciles parts-only counts against extended hierarchical counts, and compares each state's quantities before and after the edit. The state volume delta must agree with the shared part volume delta times the occurrence count. Unverified copies stay pending if the post-save audit fails.
+
+## Review the files after Apply
+
+The preview ticket covers the private tree, including files below subdirectories. Changes in file names, last write times or content between preview and Apply invalidate the ticket. Inspect the cause before requesting another preview. Reparse points and trees deeper than 32 subdirectories are unsupported.
+
+After the models close and reopen successfully, the operator compares file snapshots and requires a content change for every approved save. Any other created, removed, touched or changed IPT, IAM or IDW outside OldVersions prevents verification. This check occurs after writing. Inspect the pending copy if it fails.
+
+Read `fileEffects` in the Apply response or the matching private `.ie-output.json` array. Each entry gives the relative path, change (created, modified, touched or removed), and before and after SHA-256 values. A missing file has a null digest. Require the verified marker as well as the receipt.
+
+- **cad** covers the approved saves.
+- **backup** covers files under OldVersions. Inspect retention and disk use separately.
+- **companion** covers other changes. Check whether each file belongs with the edited model before distributing anything. An add-in can create a recovery file even though only CAD files appeared in the preview.
+
+Snapshots show net changes inside the private directory through the final comparison. They exclude the operator's subsequent receipt and marker writes, transient files, empty directories, external writes and later changes. They cannot establish who wrote a file, validate companion contents, or protect against concurrent interference. Keep the workstation exclusive. Keep filenames, hashes and receipts private.
 
 ## Recover an interrupted run
 

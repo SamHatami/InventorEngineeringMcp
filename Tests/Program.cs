@@ -8,6 +8,7 @@ var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
 if (!File.Exists(server)) throw new FileNotFoundException(server);
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 using var sandbox = new TestStore();
+if(args.Length<=1) AuditTests.Run(sandbox.Path);
 var readback = args is [_, "--readback", _, _];
 var folder = args is [_, "--live",_,var home] ? home : args is [_, "--imported",var dest] ? dest : readback ? Path.GetFullPath(args[2]) : sandbox.Path;
 var timer = Stopwatch.StartNew();
@@ -92,6 +93,18 @@ if (args is [_, "--live",var phase,_])
         Console.WriteLine(scope.GetRawText());
         var start=phase=="horizontal"?233:258;
         var target=new {file="NOZ-N1.ipt",parameter="d1",mm=start+5};
+        var copyRoot=Environment.GetEnvironmentVariable("IE_TEST_PRIVATE_COPY")!;
+        if(phase=="horizontal")
+        {
+            var stale=await Live("preview_linked_change",target);
+            Require(stale.GetProperty("output").GetString()==copyRoot,"Wrong clone");
+            var probe=Path.Combine(copyRoot,"test-companion.tmp");
+            using(File.Open(probe,FileMode.CreateNew)) {}
+            var staleRequest=new {ticket=stale.GetProperty("Ticket").GetString()};
+            await Live("apply_linked_change",staleRequest,"stale");
+            await Live("apply_linked_change",staleRequest,"invalid_ticket");
+            File.Delete(probe);
+        }
         var plan=await Live("preview_linked_change",target);
         var before=plan.GetProperty("before");
         var copy=Environment.GetEnvironmentVariable("IE_TEST_PRIVATE_COPY")!;
@@ -112,6 +125,11 @@ if (args is [_, "--live",var phase,_])
         var changed=before.GetProperty("Views").EnumerateArray().Zip(after.GetProperty("Views").EnumerateArray())
             .Count(p=>p.First.GetProperty("Endpoints").GetString()!=p.Second.GetProperty("Endpoints").GetString());
         Require(changed>0,"No projected geometry changed");
+        var effects=result.GetProperty("fileEffects");
+        Require(effects.GetRawText()==File.ReadAllText(Path.Combine(copy,".ie-output.json")),"Wrong audit receipt");
+        Require(effects.EnumerateArray().Where(e=>e.GetProperty("kind").GetString()=="cad")
+            .Select(e=>e.GetProperty("path").GetString()).ToHashSet().SetEquals(
+                plan.GetProperty("saves").EnumerateArray().Select(e=>e.GetString())),"Save set mismatch");
         Console.WriteLine(JsonSerializer.Serialize(new {changed,layout=after.GetProperty("Layout"),
             volume=after.GetProperty("AssemblyCm3"),part=after.GetProperty("PartCm3")}));
         await Live("apply_linked_change",new {ticket=vesselTicket},"invalid_ticket");

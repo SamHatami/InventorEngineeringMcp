@@ -143,6 +143,18 @@ def run(folder,case,pending=None):
                         assert ('textOverlap',1,1,2) in flags and ('textOutside',1,3,0) in flags and ('viewOutside',2,1,0) in flags,flags
                 else:
                     edit=next(json.loads(x) for x in client.stdout.splitlines() if x.startswith('{"changed"'))
+                    receipt=json.loads((out/'.ie-output.json').read_text())
+                    actual={str(f.relative_to(out)):hashlib.sha256(f.read_bytes()).hexdigest()
+                            for f in out.rglob('*') if f.is_file() and not f.name.startswith('.ie-')}
+                    delta={name for name in actual.keys()|baseline.keys() if actual.get(name)!=baseline.get(name)}
+                    assert len(receipt)==len(delta) and {e['path'] for e in receipt}==delta
+                    for e in receipt:
+                        name=e['path']
+                        assert (e['before'] or '').lower()==baseline.get(name,'')
+                        assert (e['after'] or '').lower()==actual.get(name,'')
+                        assert e['kind']==('backup' if name.startswith('OldVersions\\') else 'cad' if name in baseline else 'companion')
+                    edit['effects']={kind:sum(e['kind']==kind for e in receipt) for kind in ('cad','backup','companion')}
+                    edit['tankFiles']=sum(e['path'].lower().endswith('.tank') for e in receipt)
                     inspect(app,out,report,edit)
                     report['edit']=edit
                     changed={name for name,h in hashes(out).items() if baseline[name]!=h}

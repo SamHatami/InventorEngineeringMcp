@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 // Separate operator process. The stdio server has no interop reference.
@@ -80,23 +81,21 @@ static string Manifest(IEnumerable<string> paths)
 
 sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,bool warm,Action verify)
 {
-    sealed record Plan(LiveRequest Input,string Ticket,DateTime Expires,string Signature,Reading Before);
+    sealed record Plan(LiveRequest Input,string Ticket,DateTime Expires,OutputAudit.Entry[] Signature,Reading Before);
     Plan? pending;
     bool consumed,initialized=warm;
     public string Root=>root;
     public bool Verified {get; private set;}
     long startupMs;
 
-    string Fingerprint()
+    OutputAudit.Entry[] Fingerprint()
     {
-        if(File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) throw new Rejected("outside_scope");
-        return string.Join("-",files.Select(file=>
-        {
-            if(File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) throw new Rejected("outside_scope");
-            using var stream=File.OpenRead(file);
-            return File.GetLastWriteTimeUtc(file).Ticks.ToString()+"-"+Convert.ToHexString(SHA256.HashData(stream));
-        }));
+        try { return OutputAudit.Snapshot(root); }
+        catch(Exception) { throw new Rejected("outside_scope"); }
     }
+
+    string[] Saves(LiveRequest request,Reading before)=>
+        before.Assemblies.Prepend(request.File).Append(Path.GetFileName(Model(".idw"))).ToArray();
 
     public object Execute(LiveRequest request)
     {
@@ -105,7 +104,7 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
             if(consumed || pending!=null) throw new Rejected("read_only");
             var snapshot=Fingerprint();
             var report=Run(request,null);
-            if(snapshot!=Fingerprint()) throw new Rejected("stale");
+            if(!snapshot.SequenceEqual(Fingerprint())) throw new Rejected("stale");
             return report;
         }
         if(request.Operation=="apply_linked")
@@ -114,12 +113,21 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
             if(plan==null || request.Ticket!=plan.Ticket) throw new Rejected("invalid_ticket");
             pending=null;
             if(plan.Expires<=DateTime.UtcNow) throw new Rejected("expired");
-            if(plan.Signature!=Fingerprint()) throw new Rejected("stale");
+            if(!plan.Signature.SequenceEqual(Fingerprint())) throw new Rejected("stale");
             consumed=true;
             var result=Run(plan.Input,plan);
-            try { verify(); Verified=true; }
+            try
+            {
+                var effects=OutputAudit.Compare(plan.Signature,Fingerprint(),Saves(plan.Input,plan.Before));
+                var response=JsonSerializer.SerializeToElement(result).EnumerateObject()
+                    .ToDictionary(p=>p.Name,p=>p.Value);
+                response.Add("fileEffects",JsonSerializer.SerializeToElement(effects));
+                OutputAudit.Write(root,effects);
+                verify();
+                Verified=true;
+                return response;
+            }
             catch(Exception) { throw new Rejected("inspect_before_retry"); }
-            return result;
         }
         if(consumed) throw new Rejected("read_only");
         pending=null;
@@ -128,11 +136,11 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
             !files.Any(x=>Path.GetFileName(x)==request.File)) throw new Rejected("invalid_input");
         var signature=Fingerprint();
         var before=(Reading)Run(request,null);
-        if(signature!=Fingerprint()) throw new Rejected("stale");
+        if(!signature.SequenceEqual(Fingerprint())) throw new Rejected("stale");
         if(Math.Abs(before.Mm-request.Mm)<1e-6) throw new Rejected("unchanged");
         pending=new(request,Guid.NewGuid().ToString("N"),DateTime.UtcNow.AddMinutes(2),signature,before);
         return new {startupMs,request.File,request.Parameter,before,afterMm=request.Mm,pending.Ticket,pending.Expires,
-            output=root,saves=before.Assemblies.Prepend(request.File).Append(Path.GetFileName(Model(".idw"))).ToArray()};
+            output=root,saves=Saves(request,before)};
     }
 
     string Model(string extension)=>files.Single(f=>f.EndsWith(extension,StringComparison.OrdinalIgnoreCase));

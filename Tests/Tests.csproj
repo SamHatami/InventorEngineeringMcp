@@ -7,4 +7,5 @@
   <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
  </PropertyGroup>
  <ItemGroup><ProjectReference Include="../Server/Server.csproj" /></ItemGroup>
+ <ItemGroup><Compile Include="../Linked/OutputAudit.cs" Link="OutputAudit.cs" /></ItemGroup>
 </Project>

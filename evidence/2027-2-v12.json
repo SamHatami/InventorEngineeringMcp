@@ -1,0 +1,331 @@
+{
+  "build": "31.20.33400.0",
+  "projects": [
+    {
+      "case": "horizontal",
+      "seconds": 41.48,
+      "exitCode": 0,
+      "inventory": {
+        "assemblies": 1,
+        "parts": 19,
+        "occurrences": 19,
+        "leafOccurrences": 19,
+        "sheets": 7,
+        "views": 16,
+        "dimensions": 25,
+        "detached": 0,
+        "overridden": 0,
+        "layout": [],
+        "deferred": false,
+        "staleViews": 0,
+        "dirty": 0,
+        "requiresUpdate": 0,
+        "edit": {
+          "changed": 5,
+          "layout": [],
+          "volume": 397057.6083560518,
+          "part": 855.6316345671034,
+          "effects": {
+            "cad": 3,
+            "backup": 3,
+            "companion": 1
+          },
+          "tankFiles": 1
+        }
+      }
+    },
+    {
+      "case": "vertical",
+      "seconds": 40.35,
+      "exitCode": 0,
+      "inventory": {
+        "assemblies": 1,
+        "parts": 25,
+        "occurrences": 34,
+        "leafOccurrences": 34,
+        "sheets": 7,
+        "views": 20,
+        "dimensions": 33,
+        "detached": 0,
+        "overridden": 0,
+        "layout": [],
+        "deferred": false,
+        "staleViews": 0,
+        "dirty": 0,
+        "requiresUpdate": 0,
+        "edit": {
+          "changed": 5,
+          "layout": [],
+          "volume": 368468.0463689688,
+          "part": 886.9313221748189,
+          "effects": {
+            "cad": 3,
+            "backup": 3,
+            "companion": 1
+          },
+          "tankFiles": 1
+        }
+      }
+    }
+  ],
+  "controls": [
+    {
+      "case": "control",
+      "seconds": 25.82,
+      "exitCode": 0,
+      "inventory": {
+        "assemblies": 1,
+        "parts": 19,
+        "occurrences": 19,
+        "leafOccurrences": 19,
+        "sheets": 7,
+        "views": 16,
+        "dimensions": 9,
+        "detached": 0,
+        "overridden": 0,
+        "layout": [
+          {
+            "Sheet": 1,
+            "Kind": "textOutside",
+            "Index": 1,
+            "Other": 0,
+            "DepthMm": 48.61
+          },
+          {
+            "Sheet": 1,
+            "Kind": "textOutside",
+            "Index": 2,
+            "Other": 0,
+            "DepthMm": 50.31
+          },
+          {
+            "Sheet": 1,
+            "Kind": "textOverlap",
+            "Index": 1,
+            "Other": 2,
+            "DepthMm": 4.44
+          },
+          {
+            "Sheet": 1,
+            "Kind": "textOutside",
+            "Index": 3,
+            "Other": 0,
+            "DepthMm": 57.84
+          },
+          {
+            "Sheet": 1,
+            "Kind": "textOverlap",
+            "Index": 1,
+            "Other": 3,
+            "DepthMm": 3.19
+          },
+          {
+            "Sheet": 1,
+            "Kind": "textOverlap",
+            "Index": 2,
+            "Other": 3,
+            "DepthMm": 3.26
+          },
+          {
+            "Sheet": 2,
+            "Kind": "viewOutside",
+            "Index": 1,
+            "Other": 0,
+            "DepthMm": 156.87
+          }
+        ],
+        "deferred": false,
+        "staleViews": 0,
+        "dirty": 0,
+        "requiresUpdate": 0
+      }
+    },
+    {
+      "case": "edge",
+      "seconds": 26.77,
+      "exitCode": 0,
+      "inventory": {}
+    },
+    {
+      "case": "hidden",
+      "seconds": 28.44,
+      "exitCode": 0,
+      "inventory": {}
+    }
+  ],
+  "suite": [
+    {
+      "case": "interrupt",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 25.85
+    },
+    {
+      "case": "interrupt",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 1,
+      "expectedLoss": true,
+      "seconds": 25.74
+    },
+    {
+      "case": "resume",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 35.86
+    },
+    {
+      "case": "branch",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 29.61
+    },
+    {
+      "case": "branch",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 35.04
+    },
+    {
+      "case": "merged",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 30.3
+    },
+    {
+      "case": "merged",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.88
+    },
+    {
+      "case": "multi",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 26.35
+    },
+    {
+      "case": "multi",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.24
+    },
+    {
+      "case": "nested",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 25.94
+    },
+    {
+      "case": "nested",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.35
+    },
+    {
+      "case": "flat",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 35.56
+    },
+    {
+      "case": "standard",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 38.0
+    }
+  ],
+  "recovery": [
+    {
+      "case": "recovery",
+      "seconds": 23.68,
+      "exitCode": 0,
+      "inventory": {}
+    }
+  ],
+  "dimensionChecks": [
+    {
+      "atOpen": 0,
+      "afterActivation": 25
+    },
+    {
+      "atOpen": 0,
+      "afterActivation": 33
+    }
+  ],
+  "receiptChecks": [
+    {
+      "fixture": "branch",
+      "cad": 5,
+      "backups": 5,
+      "errors": 0,
+      "verified": true
+    },
+    {
+      "fixture": "flat",
+      "cad": 3,
+      "backups": 3,
+      "errors": 0,
+      "verified": true
+    },
+    {
+      "fixture": "host-loss",
+      "cad": 4,
+      "backups": 4,
+      "errors": 0,
+      "verified": true
+    },
+    {
+      "fixture": "host-loss",
+      "cad": 4,
+      "backups": 4,
+      "errors": 0,
+      "verified": true
+    },
+    {
+      "fixture": "merged",
+      "cad": 4,
+      "backups": 4,
+      "errors": 0,
+      "verified": true
+    },
+    {
+      "fixture": "multi",
+      "cad": 4,
+      "backups": 4,
+      "errors": 0,
+      "verified": true
+    },
+    {
+      "fixture": "nested",
+      "cad": 4,
+      "backups": 4,
+      "errors": 0,
+      "verified": true
+    }
+  ]
+}

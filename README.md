@@ -2,7 +2,7 @@
 
 [Why use and contribute to this MCP?](WHY.md) · [One-page guide](output/pdf/Inventor-Engineering-MCP.pdf) · [Validation results](ACCEPTANCE.md)
 
-Version 1.1.0 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. The 17 offline tools require no network, document access or Inventor licence. Eight additional tools support an [operator-run Inventor broker and evidence exchange](LIVE.md), including [managed private startup, read-only project inspection, drawing layout checks, persistent batch sessions, shared subassemblies and multi-state model changes, structured and parts-only BOM checks including merged leaf parts, drawing dimensions and recovery on private copies](LINKED.md).
+Version 1.2.0 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. The 17 offline tools require no network, document access or Inventor licence. Eight additional tools support an [operator-run Inventor broker and evidence exchange](LIVE.md), including [managed private startup, read-only project inspection, drawing layout checks, [file change reports](LINKED.md#review-the-files-after-apply), persistent batch sessions, shared subassemblies and multi-state model changes, structured and parts-only BOM checks including merged leaf parts, drawing dimensions and recovery on private copies](LINKED.md).
 
 ## Install on Windows
 

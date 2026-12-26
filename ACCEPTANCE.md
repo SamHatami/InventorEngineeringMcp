@@ -1,3 +1,26 @@
+# v1.2.0 · 2026-12-26
+
+[Sanitized results](evidence/2027-2-v12.json) · [Reading file changes](LINKED.md#review-the-files-after-apply)
+
+Windows, Inventor Professional 2027.2 build 31.20.33400.0. All 25 engineering tools passed Release SDK acceptance. The audit tests rejected unchanged planned content, unexpected CAD creation, modification or deletion and receipt replacement. They also checked companion modification and backup creation. These rejection cases used synthetic files without Inventor.
+
+## Three approved saves, seven observed changes
+
+Each private copy began with CAD files only. On the horizontal fixture the SDK client added an empty companion file after preview. Apply refused the stale approval and rejected replay. We removed the test file and requested a fresh preview. Both fixtures then completed the 5 mm nozzle edit, including saved and reopened checks.
+
+| Generated fixture | Changed IPT / IAM / IDW | New OldVersions files | New .tank files | Verified dimensions |
+|---|---|---|---|---|
+| Horizontal | 1 / 1 / 1 | 3 | 1 | 25 |
+| Vertical | 1 / 1 / 1 | 3 | 1 | 33 |
+
+The SDK client compared each response to the private receipt. A separate recursive scan checked each path and both SHA-256 values against the inputs and final files. All 48 original files stayed unchanged. The counts apply to these fixtures, backup settings and installed add-ins. The check cannot attribute file writes, certify companion data or detect transient changes between snapshots.
+
+## Regression
+
+All three layout and projection controls and all 13 regression stages passed. The deliberate private host termination after the part save produced the expected exit code 1. Both recovery modes succeeded. A final independent hash check of the seven regression receipts, including both recovery outputs, found zero mismatches across 28 CAD files and 28 backups. The failed partial copies remained unverified.
+
+Local observation `C-e1391cef8da9406cad2f68c83666d19f` awaits independent review.
+
 # v1.1.0 · 2026-12-26
 
 [One-page guide](output/pdf/Inventor-Engineering-MCP.pdf) · [Add-in example](WHY.md) · [Sanitized results](evidence/2027-2-v11.json) · [Operator procedure and limits](LINKED.md)

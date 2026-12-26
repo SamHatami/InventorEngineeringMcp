@@ -32,6 +32,12 @@ On interop 31.20.33400.0 the snippet compiled with zero errors. The reviewer fou
 
 The ordinary server works offline. An authorized operator controls [live sessions](LINKED.md). Client hooks can miss prompts. Check that the assistant actually consulted the MCP, and keep confidential data out of prompts and logs.
 
+## Look beyond the save list
+
+In [two live vessel tests](ACCEPTANCE.md), we approved three saves each. The report showed seven file changes per project. Three CAD files changed, three backup files appeared and one add-in companion file appeared. A second scan checked each result. That gives the developer a concrete list to review before handing over files. Backup settings and installed add-ins can change the outcome.
+
+Ask the agent to compare the preview with `fileEffects`, identify every additional file and explain which checks still require the add-in owner. Keep local filenames and hashes private.
+
 ## Why contribute?
 
 A failed experiment can prevent a colleague repeating it. For example, on two vessel models a length changed and the update succeeded, yet measured volume stayed unchanged. A different length changed both the part and assembly volume. Recording the test gave us a way to distinguish a changed parameter from the intended engineering result.
