@@ -1,3 +1,33 @@
+# v0.8.0 · 2026-12-26
+
+The installed Release build passed the 24-tool SDK suite, exchange and recovery rejection tests. The Inventor C# reviewer reported zero compilation errors and zero findings for DocumentSet.cs. The live [regression and performance results](evidence/2027-2-v08.json) cover Windows and Inventor Professional 2027.2 build 31.20.33400.0.
+
+## Live verification
+
+All eleven stages passed. Ten hosts exited with code zero. No Inventor Application Error 1000 events were found in the Windows log during the run. The deliberately interrupted private process exited with code one after saving only the copied IPT. Recovery from unchanged inputs took 38.65 s including fresh startup, edit, independent verification and shutdown. The managed failure, flat assembly and standard broker also passed. Cold nested verification now starts empty. The operator initializes a copied IAM itself. There is no test-side model preparation in those verification sessions.
+
+The new fixture gives a nozzle and four legs one part number. Inventor returned a [merged row](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/BOMRow_ComponentDefinitions.htm) with RolledUp true and a structured count of five. A blanket rejection of rolled-up rows failed during development. A separate control also showed Promoted true for ordinary flattened parts. The operator rejects promoted structured rows and validates merged part counts against actual occurrences. See [supported structures](LINKED.md) and local provisional observation C-de2135f1752447bcabffcfd8ad51c53a.
+
+| Reopened state | Parts-only group | Legs | Nozzles | Assembly volume cm³ |
+|---|---:|---:|---:|---:|
+| Primary | 10 | 8 | 2 | 717985.106 |
+| Single | 5 | 4 | 1 | 358992.553 |
+
+The 1030 to 1100 mm change affected only the leg geometry. The SDK test compared both BOM views and state volumes before and after the edit. Independent COM readback checked the primary group, attached dimension, five views, part volume and assembly volume. Original input hashes were unchanged. This covers count-based merged local leaf parts. It does not cover merged assemblies, quantity overrides, substitutes or child model-state edits.
+
+## Matched performance trials
+
+Three fresh private processes per version used copies of the same prepared two-state fixture with separate part numbers. Each trial included a stale-ticket rejection, two previews, one successful Apply, replay rejection and independent COM readback. A separate attempt lost exclusivity when another test process started Inventor. The broker refused the next request and the incomplete trial was excluded. The times below are medians. The sample is too small to characterize tail latency.
+
+| Measured interval | v0.7 | v0.8 |
+|---|---:|---:|
+| First broker preview | 3538 ms | 9206 ms |
+| Repeat broker preview | 2933 ms | 2865 ms |
+| Apply through saved and reopened checks | 8140 ms | 7104 ms |
+| Full trial including launch and shutdown | 42.97 s | 44.93 s |
+
+Apply fell 12.7% after removing the extra drawing open. Full trial time rose 4.6%. In v0.7 the test harness opened a child assembly before timing the first preview. In v0.8 the operator opened the first copied assembly during preview, costing a median 5726 ms. The full trial includes initialization in both versions. Workstation load and cache state were uncontrolled. These runs establish no end-to-end speedup. Local provisional benchmark C-bacf00eb797c4bbf80b0dbf104f249fe.
+
 # v0.7.0 · 2026-12-26
 
 Windows, Inventor Professional 2027.2 build 31.20.33400.0. Locked Release builds, the 24-tool SDK suite, recovery rejection tests and evidence exchange passed. The installed reviewer reported zero compilation errors and zero findings for the linked document operator. The [operating guide](LINKED.md) explains the test setup and limitations.

@@ -65,7 +65,7 @@ if (args is [_, "--live",var phase,_])
     }
     var status=await Live("live_status",new {});
     Require(status.GetProperty("tools").GetArrayLength()>=46,"catalogue incomplete");
-    if(phase is "linked" or "nested" or "fault" or "multi" or "interrupt")
+    if(phase is "linked" or "nested" or "fault" or "multi" or "merged" or "interrupt")
     {
         Require(status.GetProperty("linkedCopies").GetBoolean(),"Linked broker not active");
         var target=new {file="SUP-LEGS.ipt",parameter="d0",mm=1100};
@@ -86,11 +86,14 @@ if (args is [_, "--live",var phase,_])
             return;
         }
         var first=await Live("preview_linked_change",target);
+        Console.WriteLine($"Initialization ms {first.GetProperty("startupMs")}");
+        Require(first.GetProperty("startupMs").GetInt64()>0,"Missing model initialization");
         Require(first.GetProperty("output").GetString()==copy,"Unexpected private directory");
         var tempFile=Path.Combine(copy,target.file);
         File.SetLastWriteTimeUtc(tempFile,File.GetLastWriteTimeUtc(tempFile).AddSeconds(-15));
         await Live("apply_linked_change",new {ticket=first.GetProperty("Ticket").GetString()},"stale");
         var preview=await Live("preview_linked_change",target);
+        Require(preview.GetProperty("startupMs").GetInt64()==0,"Repeated model initialization");
         Require(preview.GetProperty("before").GetProperty("Mm").GetDouble()==1030,"Wrong baseline");
         var token=preview.GetProperty("Ticket").GetString();
         await using var independent=await McpClient.CreateAsync(new StdioClientTransport(new()
@@ -107,9 +110,10 @@ if (args is [_, "--live",var phase,_])
         var value=body.GetProperty("value");
         Require(value.GetProperty("reopened").GetBoolean() && value.GetProperty("verified").GetBoolean() &&
             value.GetProperty("saved").GetBoolean() && value.GetProperty("after").GetProperty("Mm").GetDouble()==1100,raw);
+        Require(value.GetProperty("timings").GetProperty("reopenMs").GetInt64()>0,"Missing reopen time");
         var initial=value.GetProperty("before");
         var final=value.GetProperty("after");
-        if(phase=="multi")
+        if(phase is "multi" or "merged")
         {
             foreach(var snapshot in new[]{initial,final})
             {
@@ -118,6 +122,17 @@ if (args is [_, "--live",var phase,_])
                 foreach(var state in states.EnumerateArray())
                 {
                     var n=state.GetProperty("Name").GetString()=="Single"?4:8;
+                    foreach(var view in new[]{"Structured","PartsOnly"})
+                    {
+                        var merged=state.GetProperty(view).EnumerateArray().Where(r=>r.GetProperty("Merged").GetBoolean()).ToArray();
+                        var factor=view=="Structured"?1:n/4;
+                        Require(phase=="merged" ? merged.Length==2 &&
+                            merged.All(r=>r.GetProperty("RowQuantity").GetInt32()==5*factor) &&
+                            merged.Select(r=>r.GetProperty("Key").GetString()).Distinct().Count()==1 &&
+                            merged.Single(r=>r.GetProperty("File").GetString()=="NOZ-N1.ipt").GetProperty("Quantity").GetInt32()==factor &&
+                            merged.Single(r=>r.GetProperty("File").GetString()=="SUP-LEGS.ipt").GetProperty("Quantity").GetInt32()==4*factor
+                            : merged.Length==0,"Invalid merged BOM");
+                    }
                     Require(state.GetProperty("TargetCount").GetInt32()==n &&
                         state.GetProperty("Structured").GetArrayLength()==7 &&
                         state.GetProperty("PartsOnly").GetArrayLength()==6 &&
@@ -126,18 +141,18 @@ if (args is [_, "--live",var phase,_])
                 }
             }
         }
-        if(phase is "nested" or "multi")
+        if(phase is "nested" or "multi" or "merged")
         {
             var rows=final.GetProperty("Bom");
             Require(rows.GetArrayLength()==7 && rows.GetRawText()==initial.GetProperty("Bom").GetRawText() &&
                 rows.EnumerateArray().Single(r=>r.GetProperty("File").GetString()=="SUP-LEGS.ipt")
-                    .GetProperty("Extended").GetInt32()==(phase=="multi"?8:4),"Invalid structured BOM");
+                    .GetProperty("Extended").GetInt32()==(phase is "multi" or "merged"?8:4),"Invalid structured BOM");
             Require(initial.GetProperty("Dimensions")[0].GetProperty("ModelValue").GetDouble()==103 &&
                 final.GetProperty("Dimensions")[0].GetProperty("ModelValue").GetDouble()==110,
                 "Projected dimension did not follow extrusion");
         }
         double Delta(string key)=>final.GetProperty(key).GetDouble()-initial.GetProperty(key).GetDouble();
-        Require(Math.Abs(Delta("AssemblyCm3")-(phase=="multi"?8:4)*Delta("PartCm3"))<0.001 && Delta("PartCm3")>0,
+        Require(Math.Abs(Delta("AssemblyCm3")-(phase is "multi" or "merged"?8:4)*Delta("PartCm3"))<0.001 && Delta("PartCm3")>0,
             "Unexpected leg multiplicity");
         Require(initial.GetProperty("Views").GetArrayLength()==5 &&
             initial.GetProperty("Views").EnumerateArray().Zip(final.GetProperty("Views").EnumerateArray())

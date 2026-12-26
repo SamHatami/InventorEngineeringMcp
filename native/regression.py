@@ -18,6 +18,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument('source', type=Path)
 parser.add_argument('scratch', type=Path)
 parser.add_argument('--include-host-loss', action='store_true')
+parser.add_argument('--case',choices=('merged','multi','nested','flat','standard'))
+parser.add_argument('--benchmark-repeats',type=int,choices=range(1,11))
 args = parser.parse_args()
 if not __debug__ or not exe.is_file():
     raise RuntimeError('Requires Python assertions and Inventor 2027')
@@ -136,10 +138,23 @@ if args.include_host_loss:
     assert hashes(private/'input')==originals
     run('resume',private)
     assert hashes(args.source)==baseline
-for case in ('multi','nested','flat','standard'):
+if args.benchmark_repeats:
+    import shutil
+    for i in range(args.benchmark_repeats):
+        dest=root/str(i)/'input'
+        dest.mkdir(parents=True)
+        for name in baseline:shutil.copyfile(args.source/name,dest/name)
+        assert hashes(dest)==baseline
+        assert args.case in (None,'merged','multi')
+        run(args.case or 'multi',dest.parent)
+        assert hashes(args.source)==baseline
+    print('PASS',results)
+    sys.exit(0)
+for case in ('merged','multi','nested','flat','standard'):
+    if args.case and case!=args.case:continue
     scratch=root/case
     scratch.mkdir()
-    if case in ('nested','multi'):
+    if case in ('nested','multi','merged'):
         run(case,scratch,'prepare')
     run(case,scratch)
     assert hashes(args.source)==baseline

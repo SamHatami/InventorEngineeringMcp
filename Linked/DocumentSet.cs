@@ -7,7 +7,7 @@ using Path=System.IO.Path;
 
 record Projection(int Curves,string Endpoints,double WidthCm,double HeightCm,bool Assembly);
 record Annotation(int Sheet,int Index,int Type,double ModelValue,bool Linear);
-record LineItem(string Key,string File,int Quantity,int Extended,string Total);
+record LineItem(string Key,string File,int Quantity,int Extended,string Total,bool Merged,int RowQuantity);
 record StateReading(string Name,double VolumeCm3,int TargetCount,LineItem[] Structured,LineItem[] PartsOnly);
 record Reading(double Mm,double PartCm3,double AssemblyCm3,Projection[] Views,
     string[] Assemblies,LineItem[] Bom,Annotation[] Dimensions,StateReading[]? States=null)
@@ -49,12 +49,15 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         Check(actual==pid && app.Ready && app.Documents.Count==0);
     }
 
+    bool Known(string path)=>files.Contains(path,StringComparer.OrdinalIgnoreCase);
+
     void ValidateFiles(Document[] loaded)
     {
-        Check(loaded.All(d=>files.Any(f=>SamePath(f,d.FullFileName))));
+        var groups=loaded.ToLookup(d=>d.FullFileName,StringComparer.OrdinalIgnoreCase);
+        Check(groups.All(g=>Known(g.Key)));
         foreach(var file in files)
         {
-            var group=loaded.Where(d=>SamePath(d.FullFileName,file)).ToArray();
+            var group=groups[file].ToArray();
             if(group.Length==1) continue;
             Check(group.Length==2 && file.EndsWith(".iam",StringComparison.OrdinalIgnoreCase));
             var definitions=group.Select(d=>((AssemblyDocument)d).ComponentDefinition).ToArray();
@@ -71,10 +74,44 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         if(opened!=null) opened.Close(true);
         if(app.Documents.Count>0)
         {
-            Check(app.Documents.Cast<Document>().All(d=>files.Any(f=>SamePath(d.FullFileName,f))));
+            Check(app.Documents.Cast<Document>().All(d=>Known(d.FullFileName)));
             app.Documents.CloseAll(false);
         }
         Check(app.Documents.Count==0);
+    }
+
+    void CheckReferences(IEnumerable<Document> loaded)
+    {
+        foreach(var doc in loaded)
+        {
+            foreach(DocumentDescriptor reference in doc.ReferencedDocumentDescriptors)
+                Check(!reference.ReferenceMissing && !reference.ReferenceSuppressed && !reference.ReferenceDisabled &&
+                    !reference.ReferenceInternalNameDifferent &&
+                    Known(((Document)reference.ReferencedDocument).FullFileName));
+        }
+    }
+
+    void InitializeModel()
+    {
+        Stage="initialize model context";
+        var path=files.Where(f=>f.EndsWith(".iam",StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f=>f,StringComparer.OrdinalIgnoreCase).First();
+        bool silent=app.SilentOperation;
+        Document? opened=null;
+        try
+        {
+            app.SilentOperation=true;
+            opened=app.Documents.Open(path,true);
+            Check(SamePath(opened.FullFileName,path) && !opened.RequiresUpdate && !opened.Dirty);
+            var loaded=app.Documents.Cast<Document>().ToArray();
+            Check(loaded.All(d=>Known(d.FullFileName)));
+            CheckReferences(loaded);
+        }
+        finally
+        {
+            try { Unload(opened); }
+            finally { app.SilentOperation=silent; }
+        }
     }
 
     T Open<T>(Func<T> body)
@@ -92,13 +129,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             docs=app.Documents.Cast<Document>().ToArray();
             ValidateFiles(docs);
             Check(SamePath(opened.FullFileName,drawing) && !sheet.DrawingSettings.DeferUpdates);
-            foreach(var doc in docs)
-            {
-                foreach(DocumentDescriptor reference in doc.ReferencedDocumentDescriptors)
-                    Check(!reference.ReferenceMissing && !reference.ReferenceSuppressed && !reference.ReferenceDisabled &&
-                        !reference.ReferenceInternalNameDifferent &&
-                        files.Any(f=>SamePath(f,((Document)reference.ReferencedDocument).FullFileName)));
-            }
+            CheckReferences(docs);
             ResolveGraph();
             part=(PartDocument)docs.Single(d=>SamePath(d.FullFileName,target));
 
@@ -165,26 +196,75 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         var view=bom.BOMViews.Cast<BOMView>().Single(v=>v.ViewType==kind);
         if(state!=null) Check(view.ModelStateMemberName==state);
         List<LineItem> result=[];
-        void Visit(BOMRowsEnumerator rows,string parent,int multiplier)
+        var keys=new HashSet<string>();
+        void Visit(BOMRowsEnumerator rows,string parent,int multiplier,AssemblyComponentDefinition owner)
         {
             foreach(BOMRow row in rows)
             {
-                Check(!row.Merged && !row.TotalQuantityOverridden && row.ComponentDefinitions.Count==1 &&
-                    row.ItemQuantity>0 && !string.IsNullOrWhiteSpace(row.ItemNumber));
-                var file=((Document)row.ComponentDefinitions[1].Document).FullFileName;
-                Check(files.Any(f=>SamePath(f,file)));
-                var key=parent+"/"+row.ItemNumber;
-                int count=checked(multiplier*row.ItemQuantity);
-                result.Add(new(key,Path.GetFileName(file),row.ItemQuantity,count,row.TotalQuantity));
+                var quantity=row.ItemQuantity;
+                var number=row.ItemNumber;
+                var key=parent+"/"+number;
+                // Inventor reports flattened parts-only rows as promoted even for normal assemblies.
+                Stage=partsOnly?"parts-only BOM row":"structured BOM row";
+                if(row.TotalQuantityOverridden || (!partsOnly && (row.Promoted || (row.RolledUp && !row.Merged))) ||
+                    quantity<=0 || string.IsNullOrWhiteSpace(number) || !keys.Add(key))
+                {
+                    Stage+=$" merged={row.Merged} promoted={row.Promoted} rolled={row.RolledUp} override={row.TotalQuantityOverridden} qty={quantity}";
+                    throw new InvalidDataException();
+                }
+                var definitions=row.ComponentDefinitions;
                 var children=row.ChildRows;
-                if(children!=null) Visit(children,key,count);
+                var total=row.TotalQuantity;
+                if(row.Merged)
+                {
+                    Stage="merged leaf quantities";
+                    Stage+=$" partsOnly={partsOnly} definitions={definitions.Count} children={children!=null}";
+                    Check(children==null && definitions.Count>1);
+                    var counts=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+                    for(int i=1;i<=definitions.Count;i++)
+                    {
+                        var path=((Document)definitions[i].Document).FullFileName;
+                        Check(Known(path) && path.EndsWith(".ipt",StringComparison.OrdinalIgnoreCase) &&
+                            counts.TryAdd(path,0));
+                    }
+                    // Structured rows are local to the immediate parent. Parts-only rows span the root.
+                    IEnumerable<ComponentOccurrence> occurrences=partsOnly
+                        ? owner.Occurrences.AllLeafOccurrences.Cast<ComponentOccurrence>()
+                        : owner.Occurrences.Cast<ComponentOccurrence>();
+                    foreach(var occurrence in occurrences)
+                    {
+                        if(occurrence.Suppressed) continue;
+                        var path=((Document)occurrence.Definition.Document).FullFileName;
+                        if(!counts.ContainsKey(path)) continue;
+                        if(occurrence.BOMStructure!=BOMStructureEnum.kNormalBOMStructure)
+                        {
+                            Stage+=$" structure={occurrence.BOMStructure}";
+                            throw new InvalidDataException();
+                        }
+                        counts[path]++;
+                    }
+                    Stage+=$" partsOnly={partsOnly} sum={counts.Values.Sum()} qty={quantity}";
+                    Check(counts.Values.All(n=>n>0) && counts.Values.Sum()==quantity);
+                    foreach(var pair in counts)
+                        result.Add(new(key,Path.GetFileName(pair.Key),pair.Value,
+                            checked(multiplier*pair.Value),total,true,quantity));
+                    Stage="structured BOM";
+                    continue;
+                }
+                Check(definitions.Count==1);
+                var definition=definitions[1];
+                var file=((Document)definition.Document).FullFileName;
+                Check(Known(file));
+                int count=checked(multiplier*quantity);
+                result.Add(new(key,Path.GetFileName(file),quantity,count,total,false,quantity));
+                if(children!=null) Visit(children,key,count,(AssemblyComponentDefinition)definition);
             }
         }
-        Visit(view.BOMRows,"",1);
-        Check(result.Select(r=>r.Key).Distinct().Count()==result.Count);
+        Visit(view.BOMRows,"",1,model.ComponentDefinition);
+        Stage="BOM file coverage";
         if(state==null) Check(files.Where(f=>!SamePath(f,drawing) && !SamePath(f,model.FullFileName))
             .All(f=>result.Any(row=>SamePath(row.File,Path.GetFileName(f)))));
-        return result.OrderBy(x=>x.Key,StringComparer.Ordinal).ToArray();
+        return result.OrderBy(x=>x.Key,StringComparer.Ordinal).ThenBy(x=>x.File,StringComparer.Ordinal).ToArray();
     }
 
     Annotation[] ReadDimensions()
@@ -232,7 +312,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
                 Check(state.ModelStateType is ModelStateTypeEnum.kPrimaryModelStateType or ModelStateTypeEnum.kCustomModelStateType);
                 if(state.Name!=states.ActiveModelState.Name) state.Activate();
                 Check(states.ActiveModelState.Name==state.Name && model.Update2(false) && !model.RequiresUpdate);
-                Check(app.Documents.Cast<Document>().All(d=>files.Any(f=>SamePath(f,d.FullFileName))));
+                Check(app.Documents.Cast<Document>().All(d=>Known(d.FullFileName)));
                 Check(model.ComponentDefinition.Constraints.Cast<AssemblyConstraint>()
                     .All(c=>c.HealthStatus==HealthStatusEnum.kUpToDateHealth));
                 var structured=ReadBom(false,state.Name);
@@ -296,22 +376,39 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         }
     }
 
-    public Reading Preview()
+    public Reading Preview(bool initialize,out long startupMs)
     {
         Attach();
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        if(initialize) InitializeModel();
+        startupMs=initialize?timer.ElapsedMilliseconds:0;
         return Audit(Open(Measure));
     }
 
     public object Apply(Reading baseline,int mm,DateTime expires)
     {
         Attach();
-        if(baseline.States!=null) CompareStates(baseline,Audit(Open(Measure)));
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        long Lap()
+        {
+            var elapsed=timer.ElapsedMilliseconds;
+            timer.Restart();
+            return elapsed;
+        }
+        if(baseline.States!=null)
+        {
+            multiple=true;
+            CompareStates(baseline,Audit(baseline));
+        }
+        var stateCheckMs=Lap();
+        long preflightMs=0,updateMs=0,comparisonMs=0;
         var changed=Open(()=>
         {
             var current=Measure();
             Stage="preflight";
             Check(baseline.Same(current) && DateTime.UtcNow<expires && docs.All(d=>!d.Dirty));
             Check(part.IsModifiable && chain.All(a=>a.IsModifiable) && sheet.IsModifiable);
+            preflightMs=Lap();
             Stage="edit";
             length.Expression=$"{mm} mm";
             Stage="part update";
@@ -321,6 +418,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             RefreshMembers();
             Stage="drawing update";
             Check(sheet.Update2(false));
+            updateMs=Lap();
             var after=Measure();
             Stage="geometry comparison";
             Check(Reading.Near(after.Mm,mm) && !Reading.Near(current.PartCm3,after.PartCm3) &&
@@ -343,6 +441,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             Check(docs.All(d=>!d.Dirty || SamePath(d.FullFileName,target) ||
                 chain.Any(a=>SamePath(d.FullFileName,a.FullFileName)) || SamePath(d.FullFileName,drawing)));
             ValidateFiles(app.Documents.Cast<Document>().ToArray());
+            comparisonMs=Lap();
             Stage="save part";
             part.Save2(false);
             if(pause)
@@ -373,11 +472,13 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             CheckCurrent(true);
             return after;
         });
+        var saveAndCloseMs=Lap();
         var reopened=Audit(Open(Measure));
         CompareStates(baseline,reopened);
         Stage="reopen comparison";
         Check(changed.Same(reopened));
         return new {verified=true,saved=true,reopened=true,output=Path.GetDirectoryName(drawing),
+            timings=new {stateCheckMs,preflightMs,updateMs,comparisonMs,saveAndCloseMs,reopenMs=Lap()},
             before=baseline,after=reopened};
     }
 

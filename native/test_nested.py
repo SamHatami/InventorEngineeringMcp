@@ -5,7 +5,7 @@ import os,hashlib,time,sys,shutil,tempfile
 import win32com.client,win32process
 mode=sys.argv[4] if len(sys.argv)==5 else 'nested'
 stage=os.environ.get('IE_REGRESSION_STAGE','standalone')
-if mode not in ('nested','multi','interrupt','resume') or len(sys.argv) not in (4,5) or not __debug__:
+if mode not in ('nested','multi','merged','interrupt','resume') or len(sys.argv) not in (4,5) or not __debug__:
     raise RuntimeError("Expected owned PID, fixture source and scratch folder")
 pid=str(int(sys.argv[1]))
 a=win32com.client.GetActiveObject('Inventor.Application')
@@ -28,10 +28,22 @@ def hashes(folder):
     return {f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in folder.iterdir() if f.is_file()}
 def prepare():
     child=folder/'V12-reopen-control.iam'
+    if mode=='merged':
+        for name in ('SUP-LEGS.ipt','NOZ-N1.ipt'):
+            part=win32com.client.Dispatch(a.Documents.Open(str(folder/name),True))
+            try:
+                part.PropertySets.Item('{32853F0F-3444-11D1-9E93-0060B03C1CA6}').ItemByPropId(5).Value='SharedTest'
+                part.Save2(False)
+            finally:part.Close(True)
+        sub=win32com.client.Dispatch(a.Documents.Open(str(child),True))
+        try:
+            assert sub.Update2(False)
+            sub.Save2(False)
+        finally:sub.Close(True)
     asm=win32com.client.Dispatch(a.Documents.Add(12291,'',True))
     instance=asm.ComponentDefinition.Occurrences.Add(str(child),a.TransientGeometry.CreateMatrix())
     instance.Grounded=True
-    if mode=='multi':
+    if mode in ('multi','merged'):
         shift=a.TransientGeometry.CreateMatrix()
         shift.SetTranslation(a.TransientGeometry.CreateVector(300,0,0))
         second=asm.ComponentDefinition.Occurrences.Add(str(child),shift)
@@ -45,13 +57,14 @@ def prepare():
         asm.Save2(False)
         states.Item(1).Activate()
     bom=asm.ComponentDefinition.BOM
+    if mode=='merged':bom.SetPartNumberMergeSettings(True)
     bom.StructuredViewFirstLevelOnly=False
     bom.StructuredViewEnabled=True
-    if mode=='multi':
+    if mode in ('multi','merged'):
         bom.PartsOnlyViewEnabled=True
         bom.HideSuppressedComponentsInBOM=True
     assert asm.Update2(False)
-    if mode=='multi':asm.Save2(False)
+    if mode in ('multi','merged'):asm.Save2(False)
     else:asm.SaveAs(str(folder/'Parent.iam'),False)
     structured=next(v for v in bom.BOMViews if v.ViewType==62466)
     print('rows',[(r.ItemNumber,r.ItemQuantity,r.ComponentDefinitions.Item(1).Document.DisplayName) for r in structured.BOMRows.Item(1).ChildRows])
@@ -100,17 +113,7 @@ if a.Documents.Count:
     assert all(Path(doc.FullFileName).parent==folder for doc in a.Documents)
     a.Documents.CloseAll(False)
 assert not a.Documents.Count
-# Establish a model context before the first IDW in this fresh session.
-# Use the known child, never the incomplete parent or its changed IPT.
-if stage=='verify':
-    seed=a.Documents.Open(str(folder/'V12-reopen-control.iam'),True)
-    try:
-        assert all(Path(d.FullFileName).parent==folder for d in a.Documents)
-        assert not seed.RequiresUpdate
-    finally:
-        seed.Close(True)
-    del seed
-    assert not a.Documents.Count
+
 original=hashes(folder)
 def run(mode,location,phase):
     proc=sp.Popen(['dotnet',server.parent/'Linked.dll',mode,pid,location],stdin=sp.PIPE,stderr=sp.PIPE,text=True)
@@ -132,8 +135,8 @@ def run(mode,location,phase):
     assert proc.returncode==0 and (phase=='interrupt' or a.Documents.Count==0)
     return out
 
-if mode=='multi':
-    out=run('--copy-and-save',folder,'multi')
+if mode in ('multi','merged'):
+    out=run('--copy-and-save',folder,mode)
 else:
     if mode=='resume':
         failed=folder/(root/'run.txt').read_text()
@@ -158,19 +161,20 @@ try:
     p=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('SUP-LEGS.ipt'))
     asm=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('Parent.iam'))
     assert abs(p.ComponentDefinition.Parameters.Item('d0').Value-110)<1e-6
-    assert abs(asm.ComponentDefinition.MassProperties.Volume-(2 if mode=="multi" else 1)*358992.552852)<.01
+    assert abs(asm.ComponentDefinition.MassProperties.Volume-(2 if mode in ('multi','merged') else 1)*358992.552852)<.01
     assert all(v.UpToDate and v.IsUpdateComplete for v in d.ActiveSheet.DrawingViews)
     dim=d.ActiveSheet.DrawingDimensions.Item(1)
     assert dim.Attached and not dim.ModelValueOverridden and abs(dim.ModelValue-110)<1e-6
     bom=next(v for v in asm.ComponentDefinition.BOM.BOMViews if v.ViewType==62466)
     rows=bom.BOMRows.Item(1).ChildRows
-    assert rows.Count==6
-    leg=next(r for r in rows if r.ComponentDefinitions.Item(1).Document.FullFileName.endswith('SUP-LEGS.ipt'))
-    assert leg.ItemQuantity==4
-    if mode=='multi':
+    assert rows.Count==(5 if mode=='merged' else 6)
+    leg=next(r for r in rows if any(r.ComponentDefinitions.Item(i).Document.FullFileName.endswith('SUP-LEGS.ipt') for i in range(1,r.ComponentDefinitions.Count+1)))
+    assert leg.ItemQuantity==(5 if mode=='merged' else 4)
+    assert bool(leg.Merged)==(mode=='merged')
+    if mode in ('multi','merged'):
         assert bom.BOMRows.Item(1).ItemQuantity==2
         parts=next(v for v in asm.ComponentDefinition.BOM.BOMViews if v.ViewType==62467)
-        assert next(r for r in parts.BOMRows if r.ComponentDefinitions.Item(1).Document.FullFileName.endswith('SUP-LEGS.ipt')).ItemQuantity==8
+        assert next(r for r in parts.BOMRows if any(r.ComponentDefinitions.Item(i).Document.FullFileName.endswith('SUP-LEGS.ipt') for i in range(1,r.ComponentDefinitions.Count+1))).ItemQuantity==(10 if mode=='merged' else 8)
     print('Independent dimension and BOM',dim.ModelValue,leg.ItemQuantity)
     assert d.ActiveSheet.DrawingViews.Count==5
     assert abs(d.ActiveSheet.DrawingViews.Item(5).Width-5.50)<1e-5

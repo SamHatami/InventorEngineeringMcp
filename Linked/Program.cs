@@ -57,7 +57,8 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
 {
     sealed record Plan(LiveRequest Input,string Ticket,DateTime Expires,string Signature,Reading Before);
     Plan? pending;
-    bool consumed;
+    bool consumed,initialized;
+    long startupMs;
 
     string Fingerprint()
     {
@@ -95,7 +96,7 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
         if(signature!=Fingerprint()) throw new Rejected("stale");
         if(Math.Abs(before.Mm-request.Mm)<1e-6) throw new Rejected("unchanged");
         pending=new(request,Guid.NewGuid().ToString("N"),DateTime.UtcNow.AddMinutes(2),signature,before);
-        return new {request.File,request.Parameter,before,afterMm=request.Mm,pending.Ticket,pending.Expires,
+        return new {startupMs,request.File,request.Parameter,before,afterMm=request.Mm,pending.Ticket,pending.Expires,
             output=root,saves=before.Assemblies.Prepend(request.File).Append(Path.GetFileName(Model(".idw"))).ToArray()};
     }
 
@@ -109,7 +110,12 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
             var set=new DocumentSet(pid,files,Path.Combine(root,input.File),Model(".idw"),input.Parameter,fault,pause);
             try
             {
-                result=plan==null ? set.Preview() : set.Apply(plan.Before,input.Mm,plan.Expires);
+                if(plan==null)
+                {
+                    result=set.Preview(!initialized,out startupMs);
+                    initialized=true;
+                }
+                else result=set.Apply(plan.Before,input.Mm,plan.Expires);
             }
             catch(Exception e)
             {

@@ -1,0 +1,166 @@
+{
+  "build": "31.20.33400.0",
+  "suite": [
+    {
+      "case": "interrupt",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 28.19
+    },
+    {
+      "case": "interrupt",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 1,
+      "expectedLoss": true,
+      "seconds": 25.52
+    },
+    {
+      "case": "resume",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 38.65
+    },
+    {
+      "case": "merged",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 32.6
+    },
+    {
+      "case": "merged",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 42.11
+    },
+    {
+      "case": "multi",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 34.29
+    },
+    {
+      "case": "multi",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 46.96
+    },
+    {
+      "case": "nested",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 31.37
+    },
+    {
+      "case": "nested",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 54.38
+    },
+    {
+      "case": "flat",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 37.59
+    },
+    {
+      "case": "standard",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 39.23
+    }
+  ],
+  "v07": [
+    {
+      "seconds": 43.28,
+      "firstPreviewMs": 3682,
+      "repeatPreviewMs": 2933,
+      "applyMs": 8140,
+      "startupMs": null,
+      "timings": null
+    },
+    {
+      "seconds": 42.97,
+      "firstPreviewMs": 3538,
+      "repeatPreviewMs": 2850,
+      "applyMs": 8140,
+      "startupMs": null,
+      "timings": null
+    },
+    {
+      "seconds": 42.85,
+      "firstPreviewMs": 3529,
+      "repeatPreviewMs": 2948,
+      "applyMs": 8133,
+      "startupMs": null,
+      "timings": null
+    }
+  ],
+  "v08": [
+    {
+      "seconds": 43.93,
+      "firstPreviewMs": 8703,
+      "repeatPreviewMs": 2800,
+      "applyMs": 6934,
+      "startupMs": 5266,
+      "timings": {
+        "stateCheckMs": 1627,
+        "preflightMs": 963,
+        "updateMs": 246,
+        "comparisonMs": 495,
+        "saveAndCloseMs": 631,
+        "reopenMs": 2649
+      }
+    },
+    {
+      "seconds": 44.93,
+      "firstPreviewMs": 9206,
+      "repeatPreviewMs": 2865,
+      "applyMs": 7104,
+      "startupMs": 5726,
+      "timings": {
+        "stateCheckMs": 1598,
+        "preflightMs": 985,
+        "updateMs": 243,
+        "comparisonMs": 490,
+        "saveAndCloseMs": 699,
+        "reopenMs": 2774
+      }
+    },
+    {
+      "seconds": 49.22,
+      "firstPreviewMs": 9989,
+      "repeatPreviewMs": 3110,
+      "applyMs": 7717,
+      "startupMs": 6398,
+      "timings": {
+        "stateCheckMs": 1592,
+        "preflightMs": 1140,
+        "updateMs": 263,
+        "comparisonMs": 529,
+        "saveAndCloseMs": 654,
+        "reopenMs": 3109
+      }
+    }
+  ]
+}
