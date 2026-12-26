@@ -78,6 +78,18 @@ internal sealed partial class ContributionStore
         return JsonSerializer.Serialize(new { id,category,status,version,target,duplicate,review="local, unreviewed" });
     }
 
+    internal List<JsonElement> Benchmarks(string query)
+    {
+        using var db=Open();
+        using var cmd=db.CreateCommand();
+        cmd.CommandText="SELECT id FROM records WHERE category='benchmark' AND instr(lower(api||' '||payload),lower($q))>0 ORDER BY created DESC LIMIT 10";
+        cmd.Parameters.AddWithValue("$q",query.Trim());
+        using var row=cmd.ExecuteReader();
+        var results=new List<JsonElement>();
+        while(row.Read()) results.Add(JsonSerializer.Deserialize<JsonElement>(Read(row.GetString(0),null)));
+        return results;
+    }
+
     internal bool Exists(string id)
     {
         using var db = Open();

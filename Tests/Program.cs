@@ -348,6 +348,8 @@ foreach (var (dx,state) in new[]{(40,"overlap"),(50,"touching"),(52,"separate")}
     var c = JsonDocument.Parse(await Call("cube_interference",new {sideMm=50,dxMm=dx})).RootElement;
     Require(c.GetProperty("state").GetString()==state && c.GetProperty("volumeCm3").GetDouble()==(dx==40?25:0),c.ToString());
 }
+Require((await Call("performance_evidence",new {query="linked"})).Contains("124010"),"Missing benchmark");
+await Call("performance_evidence",new {query=""},true);
 var timing = await Call("compare_timings",new {operation="apply + save",baselineMs=new[]{19,20,21},candidateMs=new[]{10,8,12}});
 var stats = JsonDocument.Parse(timing).RootElement;
 Require(stats.GetProperty("medianReductionPercent").GetDouble()==50 && stats.GetProperty("speedup").GetDouble()==2,timing);

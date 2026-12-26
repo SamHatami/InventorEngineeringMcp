@@ -56,7 +56,7 @@ internal sealed class ContributionTools(ContributionStore store, Catalog catalog
         if (baselineMs is not {Length: >=1 and <=1000} || candidateMs is not {Length: >=1 and <=1000} ||
             baselineMs.Concat(candidateMs).Any(n=>!double.IsFinite(n) || n is < 1e-9 or > 1e15))
             throw new McpException("Provide 1–1000 positive finite milliseconds per alternative.");
-        var summary = JsonSerializer.Deserialize<JsonElement>(new TimingTools().Compare(operation,baselineMs,candidateMs));
+        var summary = JsonSerializer.Deserialize<JsonElement>(new TimingTools(store).Compare(operation,baselineMs,candidateMs));
         return store.Save("benchmark",Clean(api,160),Version(version),"observed",
             new {operation,runId,fixture=Clean(fixture),baseline=Clean(baseline),candidate=Clean(candidate),
                 boundaries=Clean(boundaries),equivalence=Clean(equivalence),baselineMs,candidateMs,summary},runId:runId);
