@@ -28,7 +28,7 @@ On interop 31.20.33400.0 the snippet compiled with zero errors. The reviewer fou
 | Can my add-in call this method? | Exact signature and installed interop version from inspect_api. Build the actual solution with its dependencies. |
 | Why use it this way? | Rule ID, Autodesk source and any relevant [native observation](knowledge/native-evidence.md). Distinguish documented behavior from team policy. |
 | Will it work on our assemblies? | A disposable example on the target build. Compare expected values, affected files, drawings and reopened results. Exercise the add-in's own events, undo and failure paths. |
-| Is the result ready to release? | Review by the responsible engineer and the project's acceptance tests. The built-in C# checker covers six specific patterns and cannot certify a whole add-in. |
+| Is the result ready to release? | Review by the responsible engineer and the project's acceptance tests. The built-in C# checker covers thirty specific checks and cannot certify a whole add-in. |
 
 The ordinary server works offline. An authorized operator controls [live sessions](LINKED.md). Client hooks can miss prompts. Check that the assistant actually consulted the MCP, and keep confidential data out of prompts and logs.
 
@@ -38,10 +38,14 @@ In [two live vessel tests](ACCEPTANCE.md), we approved three saves each. The rep
 
 Ask the agent to compare the preview with `fileEffects`, identify every additional file and explain which checks still require the add-in owner. Keep local filenames and hashes private.
 
+## What is worth measuring?
+
+On a disposable part with 64 custom numeric properties, the external C# test took a median 29.39 ms to read them individually and 0.46 ms to read them in bulk and match the requested names. Every value was checked. This is a measurement of one operation on one workstation. Measure the complete add-in command before attributing a user-visible improvement to it. See [measurements and limitations](WORKFLOW.md#performance).
+
 ## Why contribute?
 
 A failed experiment can prevent a colleague repeating it. For example, on two vessel models a length changed and the update succeeded, yet measured volume stayed unchanged. A different length changed both the part and assembly volume. Recording the test gave us a way to distinguish a changed parameter from the intended engineering result.
 
 Search for similar evidence first. Record the build, smallest reproducible case, expected and actual outcomes and how you checked them. Confirm or challenge an existing claim when appropriate. Keep models, customer details and raw logs private. Keep the receipt.
 
-**The inbox is local to the Windows user.** Teammates do not automatically receive a submission. Use [the team workflow](team/README.md) to share a sanitized packet and reproducer through Git review. An independent reviewer can reproduce it and propose a sourced Git change. Rebuild and restart clients to distribute reviewed guidance. See the [contribution procedure](knowledge/contributing.md) and [release evidence](ACCEPTANCE.md).
+**The inbox is local to the Windows user.** Teammates do not automatically receive a submission. Use [the team workflow](team/README.md) to share a sanitized packet and reproducer through Git review. An independent reviewer can reproduce it and propose a sourced Git change. Rebuild and restart clients to distribute reviewed guidance. See the [contribution procedure](knowledge/contributing.md) and [test evidence](ACCEPTANCE.md).

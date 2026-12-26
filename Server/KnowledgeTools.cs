@@ -4,7 +4,7 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 internal sealed class KnowledgeTools(Catalog catalog, Consultation consultation)
 {
-    [McpServerTool(Name="consult_inventor", ReadOnly=true, OpenWorld=false)]
+    [McpServerTool(Name="consult_inventor", Destructive=false, OpenWorld=false)]
     [Description("Start Inventor API work here. Supply a short task or API names for applicable source-backed rules, test guidance and related provisional IDs. Optional year 2026 or 2027.")]
     public string Consult(string task, int? year = null) => consultation.Consult(task,year);
 

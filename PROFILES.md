@@ -30,6 +30,6 @@ For edits continue through the [linked operator](LINKED.md) with a fresh preview
 
 ## Review and performance
 
-Review C# with its target interop. T2 and F2 report direct patterns for discarded update results and implicit dependent saves. T1, H1, H2 and V1 flag discarded transaction handles, direct member access in Task.Run lambdas, Close(true) on document parameters and inline event subscriptions. These four are prompts to check context. They cannot establish ownership, lifetime or thread affinity across methods. Unresolved bindings, dynamic calls and complex delegate indirection can hide defects.
+Review C# with its target interop. T2 and F2 report direct patterns for discarded update results and implicit dependent saves. T1, H1, H2 and V1 flag discarded transaction handles, direct member access in Task.Run lambdas, Close(true) on document parameters and inline event subscriptions. These four are prompts to check context. The [additional checks](knowledge/diagnostics.md) cover discarded results, hidden opens and operations affecting multiple documents or occurrences. They cannot establish ownership, lifetime or thread affinity across methods. Unresolved bindings, dynamic calls and complex delegate indirection can hide defects.
 
 Search performance_evidence for linked, batch or apply. Distinguish the launch-to-exit boundary from the broker operation. Local benchmark records are untrusted and may describe different builds. Measure the actual project before making performance commitments.

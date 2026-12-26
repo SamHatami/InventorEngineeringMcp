@@ -6,6 +6,38 @@ internal sealed class Consultation(Catalog catalog, ContributionStore store)
 {
     private static readonly (string Pattern,string Ids)[] Topics =
     [
+        ("brep|surfacebody|solid|topology|surfacebody\\.issolid","A1"),
+        ("brep|face|surface|face\\.surfacetype","A2"),
+        ("edge|curve|edge\\.geometrytype","A3"),
+        ("proxy|occurrencepath|faceproxy\\.containingoccurrence","A4"),
+        ("transientbrep|boolean|transientbrep\\.copy","A5"),
+        ("transientbrep|boolean|transientbrep\\.doboolean","A6"),
+        ("matrix|transform|position|matrix\\.transformby","A7"),
+        ("constraint|mate|assemblyconstraints\\.addmateconstraint","A8"),
+        ("constraint|insertconstraint|assemblyconstraints\\.addinsertconstraint","A9"),
+        ("constraint|healthstatus|assemblyconstraint\\.healthstatus","A10"),
+        ("position|transformation|componentoccurrence\\.transformation","A11"),
+        ("modelstate|membereditscope|modelstates\\.membereditscope","A12"),
+        ("modelstate|factorydocument|modelstate\\.factorydocument","A13"),
+        ("modelstate|substitute|componentoccurrence\\.activemodelstate","A14"),
+        ("sheetmetal|flatpattern|unfold|sheetmetalcomponentdefinition\\.hasflatpattern","A15"),
+        ("sheetmetal|unfold|sheetmetalcomponentdefinition\\.unfold","A16"),
+        ("flatpattern|bend|dxf|flatpattern\\.exitedit","A17"),
+        ("dxf|dataio|dataio\\.writedatatofile","A18"),
+        ("drawingview|drawingcurves|drawingview\\.referenceddocumentdescriptor","A19"),
+        ("dimension|override|drawingdimension\\.modelvalueoverridden","A20"),
+        ("dimension|hidevalue|drawingdimension\\.hidevalue","A21"),
+        ("deferupdates|drawing|drawingsettings\\.deferupdates","A22"),
+        ("interaction|escape|cancel|interactionevents\\.onterminate","A23"),
+        ("graphics|overlay|graphicsnode\\.delete","A24"),
+        ("event|saveas|applicationevents\\.onsavedocument","A25"),
+        ("apprentice|headless|apprenticeservercomponent\\.open","A26"),
+        ("apprentice|migration|apprenticeserverdocument\\.needsmigrating","A27"),
+        ("referencekey|topology|referencekeymanager\\.bindkeytoobject","A28"),
+        ("referencekey|keycontext|referencekeymanager\\.releasekeycontext","A29"),
+        ("mass|inertia|massproperties\\.massoverridden","A30"),
+        ("propertyset|iproperty|propertyset\\.internalname","A31"),
+        ("descriptor|reference|documentdescriptor\\.referenceinternalnamedifferent","A32"),
         ("update2|recompute|rebuild|healthstatus", "T2 G3 T3"),
         ("save2|saveas|save|dirty|relocat|export|packag", "F2 F1 F3 T2"),
         ("drawing|idw|dwg|drawingview|annotation|dimension|pdf", "D1 D2 P5 F2"),
@@ -26,8 +58,10 @@ internal sealed class Consultation(Catalog catalog, ContributionStore store)
     {
         var exact = input.Trim().ToUpperInvariant();
         if (exact.Length <= 6 && catalog.Contains(exact)) return [exact];
-        var ids = Topics.Where(t => Regex.IsMatch(input,t.Pattern,RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-            .SelectMany(t => t.Ids.Split(' ')).Distinct().Take(6).ToArray();
+        var matches = Topics.Where(t => Regex.IsMatch(input,t.Pattern,RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            .SelectMany(t => t.Ids.Split(' ')).Distinct().ToArray();
+        var ids=matches.Where(id=>id.StartsWith('A')).Take(3)
+            .Concat(matches.Where(id=>!id.StartsWith('A'))).Concat(matches).Distinct().Take(6).ToArray();
         return ids.Length == 0 ? ["H1","H2","T2"] : ids;
     }
 
@@ -45,6 +79,7 @@ internal sealed class Consultation(Catalog catalog, ContributionStore store)
         var ids = Match(catalog,task);
         return JsonSerializer.Serialize(new
         {
+            consultationId=store.Track("consult",year),
             targetYear = year,
             guidance = ids.Select(catalog.Search),
             provisional = store.Related(task,ids),

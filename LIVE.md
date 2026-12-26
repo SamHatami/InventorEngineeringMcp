@@ -1,10 +1,10 @@
-# Inventor Engineering 2.0.0
+# Inventor Engineering live operator
 
 This page covers the standard broker. For the three linked tools use the [separate linked copy operator](LINKED.md).
 
 ## Start an authorized session
 
-Use the [Release installation](README.md#install-on-windows). The ordinary MCP process stays available offline. The broker is a separate operator process. This release checks the standard Windows installation of Inventor Professional 2027.2, build 31.20.33400.0. Follow the [site licence and worker rules](native/README.md). Start one isolated, signed-in Inventor session. Verify its PID and open trusted disposable models in one dedicated local directory. Disable competing direct Autodesk MCP registrations in clients for this session. Keep the workstation under exclusive control.
+Use the [build instructions](README.md#install-on-windows). The ordinary MCP process stays available offline. The broker is a separate operator process. This release checks the standard Windows installation of Inventor Professional 2027.2, build 31.20.33400.0. Follow the [site licence and worker rules](native/README.md). Start one isolated, signed-in Inventor session. Verify its PID and open trusted disposable models in one dedicated local directory. Disable competing direct Autodesk MCP registrations in clients for this session. Keep the workstation under exclusive control.
 
 ```powershell
 $server = 'artifacts/server/InventorEngineeringMcp.dll'

@@ -3,7 +3,7 @@
   "projects": [
     {
       "case": "horizontal",
-      "seconds": 41.72,
+      "seconds": 57.18,
       "exitCode": 0,
       "inventory": {
         "assemblies": 1,
@@ -115,7 +115,7 @@
     },
     {
       "case": "vertical",
-      "seconds": 40.43,
+      "seconds": 51.47,
       "exitCode": 0,
       "inventory": {
         "assemblies": 1,
@@ -599,44 +599,6 @@
       "seconds": 31.81
     }
   ],
-  "sdk": {
-    "tools": 31,
-    "interopYears": [
-      2026,
-      2027
-    ],
-    "patterns": 6,
-    "isolatedProfileImport": true
-  },
-  "review": {
-    "files": 356,
-    "errors": 0,
-    "direct": 1,
-    "advisory": 1,
-    "falsePositivesAfterTracing": 1,
-    "missRate": "unknown"
-  },
-  "quality": {
-    "versions": "2026: 30.40.43500.0\n2027: 31.20.33400.0",
-    "metrics": {
-      "2026": {
-        "truePositive": 7,
-        "falsePositive": 0,
-        "falseNegative": 0,
-        "trueNegative": 7,
-        "withSource": 7,
-        "errors": 0
-      },
-      "2027": {
-        "truePositive": 7,
-        "falsePositive": 0,
-        "falseNegative": 0,
-        "trueNegative": 7,
-        "withSource": 7,
-        "errors": 0
-      }
-    }
-  },
   "performance": {
     "hosts": [
       {

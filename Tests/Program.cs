@@ -3,6 +3,7 @@ using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
+if(args is ["--sdk-projects",var sdk]) { ProjectReview.Sdk(sdk); return; }
 if(args is ["--project",var items,var project]) { ProjectReview.Run(items,project); return; }
 var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
     Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Server/bin/Release/net10.0-windows/InventorEngineeringMcp.dll"));
@@ -333,15 +334,35 @@ var versions = await Call("inventor_versions",new {});
 Console.WriteLine(versions);
 var sample = "using Inventor; class Sample { void Run(Document doc) { doc.Update2(true); doc.Save2(); } }";
 var available = new List<int>();
+await Call("adoption_report",new {year=2020},true);
+await Call("record_review_outcome",new {reviewId="missing",finding=1,outcome="accepted"},true);
 foreach (var year in new[]{2026,2027})
 {
     if (versions.Contains($"{year}: not installed")) continue;
     available.Add(year);
+    var constraints=await Call("search_api_constraints",new {year,query="must"});
+    var restrictionPage=JsonSerializer.Deserialize<JsonElement>(constraints);
+    var xml=System.Xml.Linq.XDocument.Load(Path.ChangeExtension(Interop.FileFor(year),".xml"));
+    var expectedRestrictions=xml.Descendants("member").Count(m=>m.Attribute("name")?.Value[0] is 'M' or 'P' or 'E' &&
+        (m.Element("summary")?.Value.Contains("must",StringComparison.OrdinalIgnoreCase)??false));
+    Require(expectedRestrictions>0 && restrictionPage.GetProperty("total").GetInt32()==expectedRestrictions &&
+        restrictionPage.GetProperty("entries").GetArrayLength()==Math.Min(expectedRestrictions,20),constraints);
+    await Call("search_api_constraints",new {year,query=" "},true);
+    var localRef=await Call("api_reference",new {year,type="SheetMetalComponentDefinition",member="HasFlatPattern"});
+    Require(localRef.Contains("A15") && localRef.Contains("P:Inventor."),localRef);
+    await Call("api_reference",new {year,type="Face",offset=-1},true);
     var api = await Call("inspect_api",new {year,type="Document",member="Update2"});
     Require(api.Contains("AcceptErrorsAndContinue") && api.Contains("T2 ·"),api);
     var states = await Call("inspect_api",new {year,type="ModelStates",member="GenerateOnSaveStatus"});
     Require(states.Contains("Member absent") == (year == 2026),states);
-    var bad = await Call("review_csharp",new {year,source=sample});
+    var consultationId=JsonSerializer.Deserialize<JsonElement>(await Call("consult_inventor",new {task="save document",year})).GetProperty("consultationId").GetString();
+    var bad = await Call("review_csharp",new {year,source=sample,consultationId});
+    var reviewId=bad.Split("reviewId=")[1].Split('\n')[0];
+    for(int repeat=0;repeat<2;repeat++)await Call("record_review_outcome",new {reviewId,finding=1,outcome="accepted"});
+    await Call("record_review_outcome",new {reviewId,finding=1,outcome="false_positive"},true);
+    await Call("review_csharp",new {year,source=sample,consultationId="unknown"},true);
+    var adoption=JsonSerializer.Deserialize<JsonElement>(await Call("adoption_report",new {year}));
+    Require(adoption.GetProperty("linked").GetInt32()==1 && adoption.GetProperty("decisions").EnumerateArray().Any(x=>x.GetProperty("outcome").GetString()=="accepted" && x.GetProperty("count").GetInt32()==1),"Missing decision");
     Require(bad.Contains("T2:") && bad.Contains("F2:") && bad.Contains("errors: 0") && bad.Contains("F2 ·"),bad);
     var good = await Call("review_csharp",new {year,source=sample.Replace("doc.Update2(true); doc.Save2();","if (doc.Update2(false)) doc.Save2(false);")});
     Require(good.Contains("Findings: 0. Compilation errors: 0"),good);
@@ -373,8 +394,11 @@ foreach (var (dx,state) in new[]{(40,"overlap"),(50,"touching"),(52,"separate")}
     var c = JsonDocument.Parse(await Call("cube_interference",new {sideMm=50,dxMm=dx})).RootElement;
     Require(c.GetProperty("state").GetString()==state && c.GetProperty("volumeCm3").GetDouble()==(dx==40?25:0),c.ToString());
 }
-Require((await Call("performance_evidence",new {query="linked"})).Contains("124010"),"Missing benchmark");
+Require((await Call("performance_evidence",new {query="linked"})).Contains("123520"),"Missing benchmark");
 await Call("performance_evidence",new {query=""},true);
+await Call("performance_evidence",new {query="lookup",size=5},true);
+var measured=JsonSerializer.Deserialize<JsonElement>(await Call("performance_evidence",new {query="custom properties",size=64}));
+Require(measured.GetProperty("micro").GetArrayLength()==1 && measured.GetRawText().Contains("GetPropertyInfo"),"Missing bulk trial");
 await Call("validation_profiles",new {name="unknown"},true);
 await CheckProfile("tank-lifecycle",JsonSerializer.SerializeToElement(new {command="NewTank"}),false,"31.20.33400.0");
 await Call("evaluate_profile",new {profile="{}",evidence="{}"},true);

@@ -24,22 +24,42 @@ internal sealed class TimingTools(ContributionStore store)
     }
 
     [McpServerTool(Name="performance_evidence",ReadOnly=true,OpenWorld=false)]
-    [Description("Look up historical measured Inventor 2027.2 operations by keyword, with boundaries, evidence and optimization cautions. Includes matching unreviewed local benchmark references separately.")]
-    public string Evidence(string query)
+    [Description("Look up measured Inventor 2027.2 operations by keyword, with boundaries, evidence and optimization cautions. Includes matching unreviewed local benchmark references separately.")]
+    public string Evidence(string query,int? size=null)
     {
         if(string.IsNullOrWhiteSpace(query) || query.Length>100) throw new ArgumentException("Supply an operation.");
+        using var data=JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"knowledge","measurements.json")));
+        var trials=data.RootElement.GetProperty("trials").EnumerateArray().ToArray();
+        if(size!=null && !trials.Any(t=>t.GetProperty("size").GetInt32()==size)) throw new ArgumentException("Choose a measured size.");
+        var micro=trials.Where(t=>(size==null || t.GetProperty("size").GetInt32()==size) &&
+            t.GetProperty("operation").GetString()!.Contains(query.Trim(),StringComparison.OrdinalIgnoreCase)).Select(t=>
+        {
+            var operation=t.GetProperty("operation").GetString()!;
+            var guidance=operation switch {
+                "parameter collection"=>"Reacquire the collection per lookup vs retain it during one operation. Reacquire after document changes.",
+                "parameter lookup"=>"Name vs index. Use an index only when order is proven. Do not trade stable identity for a small difference.",
+                "numeric units"=>"Parse numeric mm expressions vs ConvertUnits from mm to cm. Expressions and equations still require parsing.",
+                "custom properties"=>"Individual named reads vs GetPropertyInfo and a map. Verify coverage and fall back for omitted fields.",
+                "independent parameter updates"=>"Update each write vs one final update. Includes transaction, verification and abort. Never defer across a dependency on rebuilt geometry.",
+                _=>throw new InvalidDataException()
+            };
+            return new {trial=t,guidance,statistics=JsonSerializer.Deserialize<JsonElement>(Compare(operation,
+                t.GetProperty("baselineMs").Deserialize<double[]>()!,t.GetProperty("candidateMs").Deserialize<double[]>()!))};
+        });
         var cases=new[]{
             new {operation="Batch three linked edits",boundary="Three complete launches through exit versus one session, including 8 s readiness per host, excluding queue",
-                baseline="Three fresh hosts",candidate="One private batch",baselineMs=new[]{124010},candidateMs=new[]{70470},
+                baseline="Three fresh hosts",candidate="One private batch",baselineMs=new[]{123520},candidateMs=new[]{70170},
                 advice="Reuse only for independent verified copies of the same inputs. Single comparison, fresh first. Do not extrapolate.",
-                source="evidence/2027-2-v09.json"},
+                source="evidence/linked-validation.json"},
             new {operation="Apply three linked edits",boundary="Individual broker Apply through verified reopen only, excluding startup",
-                baseline="Fresh host per edit",candidate="One private batch",baselineMs=new[]{6945,6802,6823},candidateMs=new[]{6893,6788,6759},
+                baseline="Fresh host per edit",candidate="One private batch",baselineMs=new[]{6948,6962,6900},candidateMs=new[]{6863,6643,6680},
                 advice="Little difference in Apply latency. Measure host startup separately. Three jobs each.",
-                source="evidence/2027-2-v09.json"}
+                source="evidence/linked-validation.json"}
         };
-        return JsonSerializer.Serialize(new {build="31.20.33400.0",fixture="Two-state support leg 1030 to 1100 mm, identical BOM and reopening checks",
-            measured=cases.Where(x=>x.operation.Contains(query.Trim(),StringComparison.OrdinalIgnoreCase)).Select(x=>new {
+        return JsonSerializer.Serialize(new {build=data.RootElement.GetProperty("build"),micro,
+            microScope="C# external STA, blank IPTs, warmup pair then five alternating pairs per size in ms. Source knowledge/measurements.json. No save or geometry rebuild workload.",
+            linkedFixture="Two-state support leg 1030 to 1100 mm, identical BOM and reopening checks",
+            measured=cases.Where(x=>size==null && x.operation.Contains(query.Trim(),StringComparison.OrdinalIgnoreCase)).Select(x=>new {
                 trial=x,statistics=JsonSerializer.Deserialize<JsonElement>(Compare(x.operation,x.baselineMs.Select(v=>(double)v).ToArray(),x.candidateMs.Select(v=>(double)v).ToArray()))}),
             untrustedLocalMatches=store.Benchmarks(query)});
     }

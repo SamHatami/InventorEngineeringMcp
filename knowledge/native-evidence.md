@@ -46,4 +46,4 @@ observations complete
 
 ## Reproduction
 
-See the [native checklist](../native/README.md). Historical results were imported from the original test workspace. The probes did not test this server. Each host was started in a separate process. On that machine the registered COM version followed the last host launched. Coordinate version changes and check registration before and after the run.
+See the [native checklist](../native/README.md). These isolated probes exercise the Inventor API directly. Each host was started in a separate process. On that machine the registered COM version followed the last host launched. Coordinate version changes and check registration before and after the run.

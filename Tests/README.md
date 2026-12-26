@@ -1,8 +1,12 @@
-# Release quality checks
+# Quality checks
 
-After a locked Release build and publish, run the [SDK acceptance client](../README.md) and `python -X utf8 Tests/quality.py`. The latter requires both interops and uses isolated local storage. It returns nonzero on any source, diagnostic or binding mismatch. Preserve the JSON with the release evidence. No Python execution is exposed by MCP.
+After a locked Release build and publish, run the [SDK acceptance client](../README.md) and `python -X utf8 Tests/quality.py`. The latter requires both interops and uses isolated local storage. It returns nonzero on any source, diagnostic or binding mismatch. Preserve the JSON with the validation evidence. No Python execution is exposed by MCP.
 
-The matrix has seven risky examples and seven controls per year. It checks direct and null-conditional member access in Task.Run separately. It scores whether the named diagnostic is present, whether an extra one is emitted and whether each finding includes an Autodesk link. These are pattern labels. They cannot establish production precision, recall or link authority.
+The matrix has 31 risky examples and 31 controls per year. It checks direct and null-conditional member access in Task.Run separately. It scores whether the named diagnostic is present, whether an extra one is emitted and whether each finding includes an Autodesk link. These are pattern labels. They cannot establish production precision, recall or link authority.
+
+## Autodesk samples
+
+On a trusted workstation supply an extracted Autodesk Inventor SDK directory to `dotnet Tests/bin/Release/net10.0-windows/Tests.dll --sdk-projects <directory>`. The site fixture reads C# samples and binds them against installed Inventor, desktop and framework references. Assembly attributes are skipped. It does not install or activate any sample. Inspect compile errors before interpreting rule counts. Review Visual Basic projects manually.
 
 ## Whole-project fixture
 

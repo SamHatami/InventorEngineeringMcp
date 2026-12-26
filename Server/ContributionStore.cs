@@ -20,6 +20,8 @@ internal sealed partial class ContributionStore
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = """
+            CREATE TABLE IF NOT EXISTS usage(id TEXT PRIMARY KEY,kind TEXT NOT NULL,year INTEGER NOT NULL,parent TEXT,bound INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS decisions(review TEXT NOT NULL,ordinal INTEGER NOT NULL,rule TEXT NOT NULL,outcome TEXT,PRIMARY KEY(review,ordinal));
             CREATE TABLE IF NOT EXISTS live(id TEXT PRIMARY KEY, payload TEXT NOT NULL, shared INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS records(
               id TEXT PRIMARY KEY, category TEXT NOT NULL, api TEXT NOT NULL, version TEXT NOT NULL,

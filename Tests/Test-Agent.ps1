@@ -38,6 +38,10 @@ $answer = ($items | Where-Object type -eq agent_message)[-1].text
 $writes = @($calls | Where-Object tool -Match '^(report_finding|submit_benchmark|submit_validation|propose_best_practice)$')
 if ($Case -eq 'Review') {
     $reviews = @($calls | Where-Object { $_.tool -eq 'review_csharp' -and $_.arguments.year -eq 2027 })
+    $consultationId=($calls[0].result.content[0].text|ConvertFrom-Json).consultationId
+    if(!$consultationId -or !($reviews|Where-Object {$_.arguments.consultationId -eq $consultationId})){
+        throw 'Missing linked consultation for this review'
+    }
     $diagnostic = $reviews | Where-Object {
         $_.result.content[0].text -match 'Compilation errors: 0' -and
         $_.result.content[0].text -match 'T2:' -and $_.result.content[0].text -match 'F2:'

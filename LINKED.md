@@ -1,4 +1,4 @@
-# Linked model changes in v2.0
+# Linked model changes
 
 Use this operator when one feature-driving length must change in a **private copy** of an Inventor project with a single top-level assembly. It checks the part, assembly and projected drawing before saving. For in-memory work on an already open document, use the [standard broker](LIVE.md).
 

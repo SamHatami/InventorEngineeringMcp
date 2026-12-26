@@ -1,0 +1,905 @@
+{
+  "build": "31.20.33400.0",
+  "trials": [
+    {
+      "operation": "parameter collection",
+      "size": 1,
+      "baselineMs": [
+        1.0417,
+        0.8619,
+        0.7655,
+        0.7834,
+        0.7518
+      ],
+      "candidateMs": [
+        0.2497,
+        0.3895,
+        0.2488,
+        0.2228,
+        0.2864
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 1,
+      "baselineMs": [
+        0.2888,
+        0.399,
+        0.304,
+        0.2434,
+        0.2483
+      ],
+      "candidateMs": [
+        0.2678,
+        0.2723,
+        0.2925,
+        0.3081,
+        0.2328
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 1,
+      "baselineMs": [
+        0.18,
+        0.1901,
+        0.1977,
+        0.1824,
+        0.2328
+      ],
+      "candidateMs": [
+        0.1577,
+        0.1569,
+        0.1815,
+        0.179,
+        0.1689
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 1,
+      "baselineMs": [
+        0.3413,
+        0.2861,
+        0.2694,
+        0.3369,
+        0.2591
+      ],
+      "candidateMs": [
+        0.2806,
+        0.1729,
+        0.1812,
+        0.227,
+        0.1855
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 1,
+      "baselineMs": [
+        13.4818,
+        12.4828,
+        12.6803,
+        11.7807,
+        12.5035
+      ],
+      "candidateMs": [
+        15.7677,
+        14.0869,
+        13.7023,
+        13.0496,
+        13.072
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 2,
+      "baselineMs": [
+        1.7027,
+        2.1671,
+        2.0107,
+        1.7974,
+        1.979
+      ],
+      "candidateMs": [
+        0.5272,
+        0.4358,
+        0.4508,
+        0.4949,
+        0.5189
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 2,
+      "baselineMs": [
+        0.479,
+        0.538,
+        0.6583,
+        0.5282,
+        0.4603
+      ],
+      "candidateMs": [
+        0.5171,
+        0.5358,
+        0.4397,
+        0.5223,
+        0.5225
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 2,
+      "baselineMs": [
+        0.3158,
+        0.5267,
+        0.4092,
+        0.353,
+        0.3598
+      ],
+      "candidateMs": [
+        0.3664,
+        0.4508,
+        0.5244,
+        0.3531,
+        0.3629
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 2,
+      "baselineMs": [
+        0.5192,
+        0.5261,
+        0.5192,
+        0.5775,
+        0.6078
+      ],
+      "candidateMs": [
+        0.1931,
+        0.1763,
+        0.1564,
+        0.1694,
+        0.2734
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 2,
+      "baselineMs": [
+        26.9765,
+        31.1659,
+        26.7548,
+        31.5004,
+        25.8708
+      ],
+      "candidateMs": [
+        22.8086,
+        19.1857,
+        22.5852,
+        20.0002,
+        22.9582
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 4,
+      "baselineMs": [
+        3.392,
+        3.5649,
+        3.9165,
+        3.7128,
+        3.3015
+      ],
+      "candidateMs": [
+        1.1923,
+        1.2001,
+        1.5285,
+        1.1979,
+        1.2494
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 4,
+      "baselineMs": [
+        0.9488,
+        1.2584,
+        2.6632,
+        3.287,
+        1.1755
+      ],
+      "candidateMs": [
+        1.6382,
+        1.0475,
+        3.1793,
+        3.8368,
+        1.189
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 4,
+      "baselineMs": [
+        0.7964,
+        0.9673,
+        0.9081,
+        1.0664,
+        0.7434
+      ],
+      "candidateMs": [
+        0.8883,
+        0.802,
+        0.7847,
+        0.8768,
+        0.6922
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 4,
+      "baselineMs": [
+        1.2724,
+        1.7581,
+        1.3937,
+        1.2823,
+        1.371
+      ],
+      "candidateMs": [
+        0.219,
+        0.2324,
+        0.3146,
+        0.2044,
+        0.2139
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 4,
+      "baselineMs": [
+        467.9934,
+        33.1998,
+        34.2111,
+        36.1011,
+        40.0552
+      ],
+      "candidateMs": [
+        27.3273,
+        25.2048,
+        25.4457,
+        28.7793,
+        27.8051
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 8,
+      "baselineMs": [
+        8.947,
+        7.8701,
+        8.4216,
+        8.0552,
+        9.8632
+      ],
+      "candidateMs": [
+        2.6463,
+        2.5982,
+        3.0112,
+        2.65,
+        2.9713
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 8,
+      "baselineMs": [
+        3.0913,
+        3.0684,
+        3.5076,
+        2.6914,
+        3.1686
+      ],
+      "candidateMs": [
+        2.7224,
+        2.9646,
+        3.2579,
+        2.8814,
+        2.7815
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 8,
+      "baselineMs": [
+        1.6859,
+        1.6808,
+        1.7418,
+        1.7925,
+        1.7265
+      ],
+      "candidateMs": [
+        1.8938,
+        1.7248,
+        2.1878,
+        1.7931,
+        1.5677
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 8,
+      "baselineMs": [
+        2.8398,
+        2.9395,
+        2.8637,
+        2.4943,
+        2.8241
+      ],
+      "candidateMs": [
+        0.2436,
+        0.2332,
+        0.2068,
+        0.2101,
+        0.2008
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 8,
+      "baselineMs": [
+        95.761,
+        97.474,
+        86.239,
+        85.4211,
+        91.2201
+      ],
+      "candidateMs": [
+        56.1626,
+        51.4581,
+        61.3495,
+        53.661,
+        56.0313
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 12,
+      "baselineMs": [
+        13.9603,
+        12.7703,
+        12.2997,
+        12.0597,
+        12.6677
+      ],
+      "candidateMs": [
+        22.9878,
+        3.7234,
+        3.8387,
+        3.9292,
+        3.9447
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 12,
+      "baselineMs": [
+        4.1589,
+        4.5364,
+        4.1108,
+        4.1007,
+        4.079
+      ],
+      "candidateMs": [
+        3.9667,
+        3.9377,
+        3.8529,
+        3.9845,
+        3.9754
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 12,
+      "baselineMs": [
+        2.7406,
+        2.5002,
+        2.4406,
+        5.6732,
+        2.4744
+      ],
+      "candidateMs": [
+        2.4804,
+        2.3854,
+        2.3415,
+        2.2846,
+        2.4191
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 12,
+      "baselineMs": [
+        4.4068,
+        4.1786,
+        4.2851,
+        4.0371,
+        4.0664
+      ],
+      "candidateMs": [
+        0.2266,
+        0.2297,
+        0.225,
+        0.2496,
+        0.2306
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 12,
+      "baselineMs": [
+        112.2912,
+        127.9972,
+        125.8385,
+        118.737,
+        123.2228
+      ],
+      "candidateMs": [
+        91.2546,
+        92.1457,
+        86.6268,
+        82.2068,
+        83.9931
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 16,
+      "baselineMs": [
+        17.8253,
+        20.1936,
+        18.0489,
+        17.5928,
+        17.5485
+      ],
+      "candidateMs": [
+        5.8351,
+        5.451,
+        6.344,
+        5.9469,
+        5.8782
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 16,
+      "baselineMs": [
+        5.7012,
+        6.7164,
+        6.4693,
+        5.9666,
+        5.8583
+      ],
+      "candidateMs": [
+        6.3031,
+        6.3668,
+        6.226,
+        6.2276,
+        6.0008
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 16,
+      "baselineMs": [
+        3.5446,
+        3.7947,
+        3.8849,
+        3.6399,
+        4.0219
+      ],
+      "candidateMs": [
+        3.965,
+        3.498,
+        4.0992,
+        3.811,
+        4.1504
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 16,
+      "baselineMs": [
+        5.9442,
+        6.4336,
+        5.9005,
+        5.6967,
+        6.0535
+      ],
+      "candidateMs": [
+        0.3039,
+        0.2375,
+        0.2852,
+        0.2612,
+        0.2746
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 16,
+      "baselineMs": [
+        200.0782,
+        211.6507,
+        224.2299,
+        202.4102,
+        187.8793
+      ],
+      "candidateMs": [
+        114.3998,
+        110.7646,
+        107.1524,
+        117.9002,
+        107.2248
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 24,
+      "baselineMs": [
+        26.5353,
+        26.9338,
+        25.5776,
+        26.0041,
+        26.5513
+      ],
+      "candidateMs": [
+        8.5581,
+        8.5045,
+        8.0655,
+        9.8859,
+        8.525
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 24,
+      "baselineMs": [
+        9.1296,
+        8.3343,
+        8.5822,
+        8.7815,
+        8.8623
+      ],
+      "candidateMs": [
+        8.322,
+        8.5623,
+        8.8074,
+        8.3098,
+        8.8892
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 24,
+      "baselineMs": [
+        5.4608,
+        5.6728,
+        5.3616,
+        5.6495,
+        5.3604
+      ],
+      "candidateMs": [
+        4.9211,
+        4.886,
+        5.0397,
+        5.1585,
+        5.4105
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 24,
+      "baselineMs": [
+        11.3974,
+        8.4729,
+        8.6596,
+        8.2676,
+        8.3568
+      ],
+      "candidateMs": [
+        0.2319,
+        0.2466,
+        0.2145,
+        0.2248,
+        0.2251
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 24,
+      "baselineMs": [
+        282.4796,
+        270.4183,
+        282.474,
+        284.2127,
+        287.2534
+      ],
+      "candidateMs": [
+        170.7919,
+        171.2067,
+        162.7287,
+        166.8296,
+        159.2361
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 32,
+      "baselineMs": [
+        34.4109,
+        35.1739,
+        34.6688,
+        35.2802,
+        34.5205
+      ],
+      "candidateMs": [
+        11.2762,
+        10.9934,
+        10.8453,
+        11.4698,
+        10.5154
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 32,
+      "baselineMs": [
+        11.0257,
+        11.1803,
+        10.9851,
+        11.0183,
+        11.1777
+      ],
+      "candidateMs": [
+        11.2474,
+        11.6001,
+        11.0984,
+        11.0237,
+        11.3154
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 32,
+      "baselineMs": [
+        6.7758,
+        6.9061,
+        7.6987,
+        6.8749,
+        6.6009
+      ],
+      "candidateMs": [
+        6.822,
+        6.8738,
+        7.0851,
+        6.5846,
+        6.9897
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 32,
+      "baselineMs": [
+        13.1095,
+        10.9253,
+        10.6349,
+        10.754,
+        11.0936
+      ],
+      "candidateMs": [
+        0.2494,
+        0.2398,
+        0.2457,
+        0.2459,
+        0.2188
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 32,
+      "baselineMs": [
+        383.7515,
+        394.1698,
+        377.2033,
+        377.0729,
+        382.6241
+      ],
+      "candidateMs": [
+        216.7035,
+        210.4963,
+        218.4221,
+        229.6177,
+        211.6088
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 48,
+      "baselineMs": [
+        58.1389,
+        55.1671,
+        57.5981,
+        57.1942,
+        55.4614
+      ],
+      "candidateMs": [
+        17.8576,
+        18.0188,
+        18.3553,
+        18.4102,
+        17.6218
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 48,
+      "baselineMs": [
+        18.064,
+        17.679,
+        17.7612,
+        18.7965,
+        18.0203
+      ],
+      "candidateMs": [
+        18.3292,
+        17.824,
+        17.7246,
+        18.1629,
+        18.0253
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 48,
+      "baselineMs": [
+        11.5915,
+        11.7434,
+        11.3319,
+        11.4662,
+        12.0651
+      ],
+      "candidateMs": [
+        12.2647,
+        12.5675,
+        11.1836,
+        11.1194,
+        11.488
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 48,
+      "baselineMs": [
+        18.8998,
+        20.4491,
+        19.9488,
+        19.3006,
+        19.7371
+      ],
+      "candidateMs": [
+        0.4667,
+        0.3674,
+        0.4564,
+        0.3528,
+        0.4316
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 48,
+      "baselineMs": [
+        566.0664,
+        562.8817,
+        577.4891,
+        555.1162,
+        561.3639
+      ],
+      "candidateMs": [
+        313.5363,
+        311.8982,
+        311.7982,
+        317.8972,
+        353.7244
+      ]
+    },
+    {
+      "operation": "parameter collection",
+      "size": 64,
+      "baselineMs": [
+        67.8587,
+        68.0572,
+        76.0367,
+        75.8258,
+        76.5307
+      ],
+      "candidateMs": [
+        21.4534,
+        22.1986,
+        23.0994,
+        22.9116,
+        23.4662
+      ]
+    },
+    {
+      "operation": "parameter lookup",
+      "size": 64,
+      "baselineMs": [
+        24.7212,
+        23.9897,
+        24.1068,
+        23.6633,
+        22.9815
+      ],
+      "candidateMs": [
+        23.6785,
+        23.2084,
+        23.7924,
+        24.7108,
+        23.4787
+      ]
+    },
+    {
+      "operation": "numeric units",
+      "size": 64,
+      "baselineMs": [
+        14.255,
+        14.5589,
+        14.538,
+        15.4347,
+        14.9888
+      ],
+      "candidateMs": [
+        14.115,
+        14.6957,
+        14.0831,
+        13.8005,
+        15.2188
+      ]
+    },
+    {
+      "operation": "custom properties",
+      "size": 64,
+      "baselineMs": [
+        26.4933,
+        26.0625,
+        30.082,
+        29.3939,
+        31.2017
+      ],
+      "candidateMs": [
+        0.4646,
+        0.3679,
+        0.4763,
+        0.4195,
+        0.5625
+      ]
+    },
+    {
+      "operation": "independent parameter updates",
+      "size": 64,
+      "baselineMs": [
+        730.5665,
+        751.7209,
+        756.7674,
+        756.4879,
+        758.0643
+      ],
+      "candidateMs": [
+        438.1834,
+        448.195,
+        426.8874,
+        418.5072,
+        428.3461
+      ]
+    }
+  ]
+}

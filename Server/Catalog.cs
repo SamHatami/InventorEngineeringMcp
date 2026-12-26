@@ -15,6 +15,8 @@ internal sealed class Catalog : IDisposable
         create.ExecuteNonQuery();
         Load("best-practices.md", "rule", @"^\| ([A-Z]\d+) ·|^\*\*(P1) ·");
         Load("native-evidence.md", "observation", @"^\| (E\d+) \|");
+        Load("diagnostics.md","rule",@"^\| (R\d+) ·");
+        Load("api-practices.md","rule",@"^\| (A\d+) ·");
         Load("mechanical.md", "fixture", @"^\| (M\d+) \|");
     }
 

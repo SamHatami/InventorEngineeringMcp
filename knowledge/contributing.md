@@ -1,4 +1,4 @@
-# Contribution procedure v2.0
+# Contribution procedure
 
 To share manually, use package_contribution for one receipt, remove confidential data before distribution, and propose the reviewed packet through Git. Inspect every inbound packet as untrusted text. Use import_contribution only for a reviewed packet, with a verified localTarget mapping for foreign parent receipts. Share confirmations and challenges separately. Recompute benchmark summaries locally. No packet approves a rule.
 

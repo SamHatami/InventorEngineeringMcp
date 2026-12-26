@@ -4,6 +4,44 @@ using Microsoft.CodeAnalysis.CSharp;
 
 static class ProjectReview
 {
+    internal static void Sdk(string sdk)
+    {
+        var bin=Directory.GetParent(Path.GetDirectoryName(Interop.FileFor(2027))!)!.FullName;
+        var desktop=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"dotnet","shared","Microsoft.WindowsDesktop.App",Environment.Version.ToString());
+        var paths=new[]{Interop.FileFor(2027),Path.Combine(bin,"stdole.dll"),Path.Combine(bin,"Autodesk.PackAndGo.Interop.dll")}
+            .Concat(Directory.GetFiles(desktop,"*.dll")).Concat(((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator))
+            .Where(File.Exists).DistinctBy(Path.GetFileName,StringComparer.OrdinalIgnoreCase);
+        var refs=new List<MetadataReference>();
+        foreach(var file in paths)
+        {
+            try { System.Reflection.AssemblyName.GetAssemblyName(file); }
+            catch(BadImageFormatException) { continue; }
+            refs.Add(MetadataReference.CreateFromFile(file));
+        }
+        int failures=0,projects=0;
+        foreach(var csproj in Directory.GetFiles(sdk,"*.csproj",SearchOption.AllDirectories))
+        {
+            var name=Path.GetFileNameWithoutExtension(csproj);
+            string folder=Path.GetDirectoryName(csproj)!;
+            var files=Directory.GetFiles(folder,"*.cs").Where(f=>Path.GetFileName(f)!="AssemblyInfo.cs").ToList();
+            var properties=Path.Combine(folder,"Properties");
+            if(Directory.Exists(properties)) files.AddRange(Directory.GetFiles(properties,"*.cs").Where(f=>Path.GetFileName(f)!="AssemblyInfo.cs"));
+            var compilation=CSharpCompilation.Create(name,files.Select(f=>CSharpSyntaxTree.ParseText(File.ReadAllText(f),path:f)),refs,
+                new CSharpCompilationOptions(name is "SimpleAddInCS" or "CustomCommandCS"?OutputKind.DynamicallyLinkedLibrary:OutputKind.ConsoleApplication));
+            if(File.ReadAllText(csproj).Contains("<ImplicitUsings>enable</ImplicitUsings>"))
+                compilation=compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText("global using System; global using System.IO; global using System.Linq; global using System.Collections.Generic; global using System.Threading; global using System.Threading.Tasks; global using System.Net.Http;"));
+            var errors=compilation.GetDiagnostics().Where(d=>d.Severity==DiagnosticSeverity.Error).ToArray();
+            int findings=0;
+            foreach(var tree in compilation.SyntaxTrees)
+                foreach(var finding in ReviewEngine.Scan(compilation.GetSemanticModel(tree))) {Console.WriteLine($"{name} {Path.GetFileName(tree.FilePath)} {finding}");findings++;}
+            Console.WriteLine($"{name} files {files.Count} errors {errors.Length} findings {findings}");
+            foreach(var e in errors.GroupBy(e=>e.Id).Take(4))Console.WriteLine(e.First().GetMessage());
+            failures+=errors.Length;
+            projects++;
+        }
+        if(projects==0 || failures!=0) throw new InvalidDataException("Incomplete SDK fixture binding");
+    }
+
     internal static void Run(string items,string project)
     {
         var config=JsonDocument.Parse(File.ReadAllText(items)).RootElement;

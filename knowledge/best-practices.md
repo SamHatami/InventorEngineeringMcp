@@ -1,4 +1,4 @@
-# Inventor API best practices for C# agents · revision 2
+# Inventor API best practices for C# agents
 
 Scope covers add-ins and external automation using Inventor 2026 and 2027. Each row has a stable review ID. **Contract** means Autodesk or Microsoft specifies the behavior. **Observed** means a disposable native fixture demonstrated it. **Policy** means an engineering choice derived from the cited failure mode. High confidence covers the stated contract or exact observation. Medium confidence identifies guidance whose suitability depends on the workflow. A host test cannot determine the user's overwrite or undo policy.
 
