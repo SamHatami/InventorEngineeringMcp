@@ -1,3 +1,23 @@
+# v0.5.0 · 2026-12-26
+
+Locked restore and Release builds passed without warnings or errors. The installed stdio server exercised 24 tools including negative cases. The linked operator source passed the SDK review with zero binding errors and zero findings. The standard broker repeated its 51-occurrence and two-client edit tests in a separate private session.
+
+## Linked Tank benchmark
+
+Windows, Inventor Professional 2027.2 build 31.20.33400.0. Two SDK clients used the [linked operator](LINKED.md) on a fresh copy of the generated six-part V12 reopen-control assembly and a test-generated drawing with three assembly and two leg views. No customer files were used. The support leg extrusion changed from 1030 to 1100 mm.
+
+| Measured quantity | Before | Saved and reopened |
+|---|---:|---:|
+| Leg volume in cm³ | 4109.447949 | 4338.815629 |
+| Assembly volume in cm³ | 358075.082133 | 358992.552852 |
+| Leg side view width on sheet in mm | 51.5 | 55.0 |
+
+The increase in assembly volume matched four times the individual leg change within 0.001 cm³. Two assembly views changed projected curve endpoints. All three kept their previous outer dimensions and curve counts. Independent COM readback confirmed the extrusion, volumes, drawing freshness and leg side view width. The original set and five untouched output IPT files retained their hashes. The host closed with zero open documents.
+
+The [final run](evidence/2027-2-linked.jsonl) rejected traversal, a fake ticket, a changed copy timestamp, replay and a second edit attempt. The previews took 1173 and 1223 ms. One successful apply took 3620 ms from broker connection through recheck, update, projection checks, three saves, close and verified reopen. Startup, initial file copies, independent verification and SQLite recording are excluded. This is a functional sample on one workstation. No speedup or general timing guarantee is inferred.
+
+During development a compiled Parameter.get_Units accessor returned COM error 80020003 on this fixture. The operator checks literal units against the numeric model value instead. The local observation is C-68ba9456b62248e5ace9595787592418. Drawing validation C-08cfae92ea4f455f8a4977282dce479c supports rule D1. These are provisional local receipts. No nested model, live production project, BOM, drawing annotation or crash-recovery acceptance is implied.
+
 # v0.4.0 · 2026-12-26
 
 Release build on Windows, locked restore, .NET SDK client over stdio. The published server listed 22 tools. Offline acceptance exercised every tool including a missing broker and invalid history limit. The [live procedure](LIVE.md) requires separate authorization.

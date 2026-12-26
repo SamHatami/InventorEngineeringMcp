@@ -5,14 +5,14 @@ using System.Text.RegularExpressions;
 
 record LiveRequest(string Operation, string File="", string Parameter="", int Mm=0, string Ticket="");
 
-sealed class LiveBroker(AutodeskSession session, string root, bool writes, int pid)
+sealed class LiveBroker(AutodeskSession session, string root, bool writes, int pid, Func<LiveRequest,object>? linked)
 {
     record Snapshot(DateTime Saved,string Expression,double ModelValue);
     record Plan(LiveRequest Request, Snapshot Before, DateTime Expires,string Ticket);
     Plan? pending;
     bool uncertain;
 
-    public static async Task Run(int pid,string directory,bool writes)
+    public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,object>? linked=null)
     {
         var root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         if(!Directory.Exists(root) || root.StartsWith(@"\\") || Path.GetPathRoot(root)==root)
@@ -23,7 +23,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             PipeTransmissionMode.Byte,PipeOptions.CurrentUserOnly|PipeOptions.Asynchronous|PipeOptions.FirstPipeInstance);
         using var session=new AutodeskSession(pid);
         await session.Discover();
-        var broker=new LiveBroker(session,root,writes,pid);
+        var broker=new LiveBroker(session,root,writes,pid,linked);
         Console.Error.WriteLine($"Ready for PID {pid}, {session.Tools.Count} tools, edits {writes}");
         using var done=new CancellationTokenSource();
         Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;done.Cancel();};
@@ -81,10 +81,12 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
     async Task<object> Execute(LiveRequest r)
     {
         session.CheckHost();
-        if(r.Operation=="status") return new {pid, tools=session.Tools, writes=writes&&!uncertain,
+        if(r.Operation=="status") return new {pid,linkedCopies=linked!=null,linkedFiles=linked==null?null:Directory.GetFiles(root).Select(Path.GetFileName).ToArray(), tools=session.Tools, writes=writes&&!uncertain,
             files=(await Pages("get_all_open_documents","documents")).Select(x=>(string?)x!["fullFileName"])
                 .Where(x=>x!=null && string.Equals(Path.GetDirectoryName(x),root,StringComparison.OrdinalIgnoreCase))
                 .Select(x=>Path.GetFileName(x)).ToArray()};
+        if(r.Operation is "preview_linked" or "apply_linked")
+            return linked?.Invoke(r) ?? throw new Rejected("read_only");
         if(uncertain && r.Operation is "apply" or "preview") throw new Rejected("inspect_before_retry");
         if(r.Operation=="apply")
         {

@@ -13,7 +13,7 @@ internal sealed class LiveTools(ContributionStore store)
         Environment.GetEnvironmentVariable("INVENTOR_ENGINEERING_HOME")??Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))));
 
     [McpServerTool(Name="live_status",ReadOnly=true)]
-    [Description("Discover the operator broker, scoped open files, edit permission and Autodesk tool names. Names do not grant access.")]
+    [Description("Discover the operator broker, scoped open files, in-memory write permission, linked copy mode and Autodesk tool names. Names do not grant access.")]
     public Task<string> Status()=>Send(new("status"));
 
     [McpServerTool(Name="inspect_live_document",ReadOnly=true)]
@@ -27,6 +27,14 @@ internal sealed class LiveTools(ContributionStore store)
     [McpServerTool(Name="apply_parameter_change",Destructive=true,Idempotent=false)]
     [Description("Only after user authorization of the exact preview. Consume ticket once, edit, update and verify in memory. Never retry a failed or uncertain write. Inspect in Inventor.")]
     public Task<string> Apply(string ticket)=>Send(new("apply",Ticket:ticket));
+
+    [McpServerTool(Name="preview_linked_change",Destructive=false)]
+    [Description("In a dedicated linked copy broker, open the private IDW/IAM/IPT set, measure a driving length and preview the exact save scope. Provide the IPT leaf name, parameter and positive whole mm. No source saves.")]
+    public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
+
+    [McpServerTool(Name="apply_linked_change",Destructive=true,Idempotent=false)]
+    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, check geometry and views, save, close and reopen. On any failure inspect the copies. Never retry automatically.")]
+    public Task<string> ApplyLinked(string ticket)=>Send(new("apply_linked",Ticket:ticket));
 
     [McpServerTool(Name="live_history",ReadOnly=true,OpenWorld=false)]
     [Description("Recent sanitized local and imported untrusted observations. Elapsed ms includes waiting for the broker. Limit 1 to 100.")]
@@ -75,10 +83,10 @@ record Observation(Guid Id,DateTimeOffset Utc,string Operation,string Outcome,st
     {
         if(Id==Guid.Empty || Utc==default || Utc.Offset!=TimeSpan.Zero || Utc>DateTimeOffset.UtcNow.AddMinutes(5) ||
            Milliseconds is <0 or >3600000 || Build is not (null or AutodeskSession.Build) ||
-           Operation is not ("status" or "inspect" or "preview" or "apply") ||
+           Operation is not ("status" or "inspect" or "preview" or "apply" or "preview_linked" or "apply_linked") ||
            Outcome is not ("ok" or "invalid_input" or "unsafe_parameter" or "unsafe_part" or "incomplete"
                or "protocol_error" or "adapter_error" or "native_failure" or "unsupported" or "read_only"
-               or "wrong_document" or "outside_scope" or "not_open" or "stale" or "expired" or "unchanged"
+               or "linked_failed" or "wrong_document" or "outside_scope" or "not_open" or "stale" or "expired" or "unchanged"
                or "invalid_ticket" or "session_lost" or "inspect_before_retry" or "broker_unavailable" or "outcome_unknown"))
             throw new InvalidDataException("Invalid observation");
     }

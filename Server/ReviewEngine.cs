@@ -10,7 +10,9 @@ internal static class ReviewEngine
     private static MetadataReference[] GetReferences()
     {
         var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-        string[] names = ["System.Private.CoreLib","System.Runtime","mscorlib","System.Collections","System.Runtime.InteropServices","netstandard"];
+        string[] names = ["System.Private.CoreLib","System.Runtime","mscorlib","System.Collections","System.Linq",
+            "System.Text.RegularExpressions","System.Security.Cryptography","System.Threading.Thread",
+            "System.Runtime.InteropServices","netstandard"];
         return names.Select(name => MetadataReference.CreateFromFile(Path.Combine(runtime,name+".dll"))).ToArray();
     }
 

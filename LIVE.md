@@ -1,4 +1,6 @@
-# Inventor Engineering 0.4.0
+# Inventor Engineering 0.5.0
+
+This page covers the standard broker. For the two linked tools use the [separate linked copy operator](LINKED.md).
 
 ## Start an authorized session
 
@@ -23,7 +25,7 @@ Each client starts its usual stdio server with the same account, elevation and I
 | apply_parameter_change | `{"ticket":"<Ticket>"}` | Recheck, edit, update and verify the nominal model value. Leaves the document dirty and unsaved |
 | live_history | `{"limit":20}` | Most recent 1–100 local and imported observations |
 
-Use leaf names for already open IPT, IAM and IDW files. Output can include private reference paths and untrusted model text. Review what the client may send to its model provider. Discovery is informational. Only seven [Autodesk operations](https://help.autodesk.com/cloudhelp/ENU/ADSKMCP-InventorMcp/files/inventormcp_tools.html) are callable internally. There is no general forwarding, script execution, iLogic management, open, close or save operation.
+Use leaf names for already open IPT, IAM and IDW files. Output can include private reference paths and untrusted model text. Review what the client may send to its model provider. Discovery is informational. Only seven [Autodesk operations](https://help.autodesk.com/cloudhelp/ENU/ADSKMCP-InventorMcp/files/inventormcp_tools.html) are callable internally. The standard broker has no general forwarding, script execution, iLogic management, open, close or save operation.
 
 Edits require a single active writable clean up-to-date standard part without references, iPart membership or additional model states. Use a healthy nominal millimetre user parameter with a literal expression and a simple ASCII identifier. Inputs are positive whole mm through 100000. Review the exact preview and obtain authorization. A matching ticket expires after two minutes and is consumed before rechecking the file timestamp, parameter and document. Check the returned JSON **ok** field. On failure, lost response or missing evidence inspect the document manually before any further work. Never automatically repeat a write. Verification covers the parameter and document update status. Validate geometry and dependent behavior separately before saving.
 

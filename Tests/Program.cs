@@ -32,6 +32,15 @@ void Require(bool pass,string context)
 {
     if (!pass) throw new InvalidOperationException(context);
 }
+if(args is [_, "--review-linked",var sourcePath])
+{
+    var source="using System; using System.IO; using System.Linq; using System.Threading; using System.Collections.Generic;\n"+
+        File.ReadAllText(sourcePath);
+    var review=await Call("review_csharp",new {year=2027,source});
+    Console.WriteLine(review);
+    Require(review.Contains("Findings: 0. Compilation errors: 0."),"Linked operator review failed");
+    return;
+}
 if (readback)
 {
     using var receipt = JsonDocument.Parse(await Call("get_contribution",new {id=args[3]}));
@@ -56,6 +65,53 @@ if (args is [_, "--live",var phase,_])
     }
     var status=await Live("live_status",new {});
     Require(status.GetProperty("tools").GetArrayLength()>=46,"catalogue incomplete");
+    if(phase=="linked")
+    {
+        Require(status.GetProperty("linkedCopies").GetBoolean(),"Linked broker not active");
+        var target=new {file="SUP-LEGS.ipt",parameter="d0",mm=1100};
+        await Live("preview_linked_change",new {file="../SUP-LEGS.ipt",parameter="d0",mm=1100},"invalid_input");
+        await Live("apply_linked_change",new {ticket="fake"},"invalid_ticket");
+        var copy=Environment.GetEnvironmentVariable("IE_TEST_PRIVATE_COPY")!;
+        Require(Path.GetFileName(copy).StartsWith("run-"),"Need test private clone");
+        var first=await Live("preview_linked_change",target);
+        Require(first.GetProperty("output").GetString()==copy,"Unexpected private directory");
+        var tempFile=Path.Combine(copy,target.file);
+        File.SetLastWriteTimeUtc(tempFile,File.GetLastWriteTimeUtc(tempFile).AddSeconds(-15));
+        await Live("apply_linked_change",new {ticket=first.GetProperty("Ticket").GetString()},"stale");
+        var preview=await Live("preview_linked_change",target);
+        Require(preview.GetProperty("before").GetProperty("Mm").GetDouble()==1030,"Wrong baseline");
+        var token=preview.GetProperty("Ticket").GetString();
+        await using var independent=await McpClient.CreateAsync(new StdioClientTransport(new()
+        {
+            Command="dotnet",Arguments=[server],Name="Linked independent",
+            EnvironmentVariables=new Dictionary<string,string?>{["INVENTOR_ENGINEERING_HOME"]=folder}
+        }),cancellationToken:timeout.Token);
+        var reply=await independent.CallToolAsync("apply_linked_change",
+            new Dictionary<string,object?>{{"ticket",token}},cancellationToken:timeout.Token);
+        var raw=reply.Content.OfType<TextContentBlock>().Single().Text;
+        Console.WriteLine(raw);
+        var body=JsonDocument.Parse(raw).RootElement;
+        Require(body.GetProperty("ok").GetBoolean(),raw);
+        var value=body.GetProperty("value");
+        Require(value.GetProperty("reopened").GetBoolean() && value.GetProperty("verified").GetBoolean() &&
+            value.GetProperty("saved").GetBoolean() && value.GetProperty("after").GetProperty("Mm").GetDouble()==1100,raw);
+        var initial=value.GetProperty("before");
+        var final=value.GetProperty("after");
+        double Delta(string key)=>final.GetProperty(key).GetDouble()-initial.GetProperty(key).GetDouble();
+        Require(Math.Abs(Delta("AssemblyCm3")-4*Delta("PartCm3"))<0.001 && Delta("PartCm3")>0,
+            "Expected four instances of the leg");
+        Require(initial.GetProperty("Views").GetArrayLength()==5 &&
+            initial.GetProperty("Views").EnumerateArray().Zip(final.GetProperty("Views").EnumerateArray())
+                .Count(pair=>pair.First.GetProperty("Assembly").GetBoolean() &&
+                    pair.First.GetProperty("Endpoints").GetString()!=pair.Second.GetProperty("Endpoints").GetString())>=2,
+            "Expected two changed assembly projections");
+        await Live("apply_linked_change",new {ticket=token},"invalid_ticket");
+        await Live("preview_linked_change",target,"read_only");
+        var log=await Call("live_history",new {limit=10});
+        Require(log.Contains("apply_linked") && !log.Contains("SUP-LEGS") && !log.Contains(token!),log);
+        Console.WriteLine(log);
+        return;
+    }
     var file="Test.ipt";
     var edit=new {file,parameter="ProbeLength",mm=25};
     await Live("inspect_live_document",new {file="../Test.ipt"},"invalid_input");
@@ -99,6 +155,8 @@ if(args is [_, "--imported",_])
 foreach(var (name,payload) in new (string,object)[]{
     ("live_status",new {}),("inspect_live_document",new {file="Test.ipt"}),
     ("preview_parameter_change",new {file="Test.ipt",parameter="ProbeLength",mm=12}),
+    ("preview_linked_change",new {file="Test.ipt",parameter="d0",mm=12}),
+    ("apply_linked_change",new {ticket="invalid"}),
     ("apply_parameter_change",new {ticket="invalid"})})
     Require((await Call(name,payload)).Contains("broker_unavailable"),name);
 await Call("live_history",new {limit=0},true);

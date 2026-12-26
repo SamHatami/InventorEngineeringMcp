@@ -1,0 +1,52 @@
+# Linked model changes in v0.5
+
+Use this operator when one feature-driving length must change in a **private copy** of a flat Inventor project. It checks the part, assembly and projected drawing before saving. For in-memory work on an already open document, use the [standard broker](LIVE.md).
+
+## Build and start
+
+Install the [stdio server and tests](README.md#install-on-windows) first. Use the same revision of the server and operator. The operator requires the 2027 public interop at the standard Program Files location. No Autodesk binary ships in Git.
+
+```powershell
+dotnet restore Linked --locked-mode
+dotnet build Linked -c Release --no-restore
+dotnet publish Linked -c Release --no-build -o artifacts/linked
+dotnet Tests/bin/Release/net10.0-windows/Tests.dll artifacts/server/InventorEngineeringMcp.dll --review-linked Linked/DocumentSet.cs
+```
+
+Follow the [site worker and licence procedure](native/README.md). Start one isolated, empty, signed-in Inventor Professional 2027.2 session on build 31.20.33400.0. Stop the standard broker first. Disable competing raw Autodesk clients. Use a dedicated test account or exclusive workstation. The current-user pipe trusts clients under the same Windows account. Leave the host untouched while the operator runs.
+
+Use only trusted, disposable models with no external automation. Opening a document can run installed add-ins or embedded rules. Reference checks happen after opening. This operator does not sandbox Inventor. Choose a local folder with one IDW, one IAM and all its IPT files at the top level. The IDW must reference the IAM. Only assembly and target-part views are supported. Avoid unrelated files, external references, nested assemblies, unresolved references, iParts, Content Center parts and multiple model states. Use clean files in the current format.
+
+```powershell
+$ownedPid = Read-Host 'Verified Inventor PID'
+$source = Read-Host 'Dedicated local folder containing the complete set'
+dotnet artifacts/linked/Linked.dll --copy-and-save $ownedPid $source
+```
+
+Startup creates a fresh run directory inside the supplied folder and copies the CAD files. Wait for Ready. The operator owns the Autodesk adapter. Its C# STA worker attaches to the verified process through COM for the linked operation. The ordinary MCP process only sends requests and stores observations. Production uses no Python or iLogic tool.
+
+## Agent procedure
+
+1. Call `live_status`. Check `linkedCopies` and `linkedFiles`. The standard in-memory write flag stays false in this mode.
+2. Call `preview_linked_change` with the exact IPT leaf name, a driving model parameter name and positive whole millimetres. Example input for the test fixture is `{"file":"SUP-LEGS.ipt","parameter":"d0","mm":1100}`. Never infer the meaning of d0 on another model. The current expression must be a positive numeric mm or cm literal or zero. The requested range is 1 through 100000 mm.
+3. Review the baseline measurements, output directory and three save targets. Obtain authorization for that exact change. Any new preview invalidates the previous ticket. Tickets expire after two minutes.
+4. Call `apply_linked_change` once with `{"ticket":"<Ticket>"}`. Check the JSON success flag and all three receipts for verification, save and reopen. Keep the output directory from the preview. Only one apply can enter the editing phase per broker. Stop with Ctrl+C, inspect the output, then follow site cleanup. There is no automatic replacement of originals.
+5. For failure or lost contact, inspect Inventor and the private output. Never retry a write automatically. Individual saves can succeed before a later step fails. Discard incomplete outputs as a set. Use a fresh job for a new attempt.
+
+## What verification covers
+
+The operator checks file contents and timestamps, resolves loaded documents against the copy set, rechecks baseline measurements and rejects dirty inputs. It checks [Update2](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Update2.htm) results in dependency order. A successful edit must change solid volume in the part and assembly and change an assembly projection. Feature and constraint health must be current. Every drawing view must report [UpToDate](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/DrawingView_UpToDate.htm) and [IsUpdateComplete](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/DrawingView_IsUpdateComplete.htm).
+
+It calls [Save2(false)](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Save2.htm) separately on the copied IPT, IAM and IDW. It closes the drawing, requires zero loaded documents and opens the drawing again. The reopened parameter, volumes, view extents, curve counts and sorted endpoint signatures must match the measured change. Endpoint coordinates and extents are rounded to 0.00001 cm on the sheet. Scalar comparisons allow 1e-7 times the larger of one and the first magnitude in the reported units.
+
+A signature cannot certify every curve, annotation, tolerance, dimension, BOM or manufacturing requirement. A valid edit with unchanged volume or no visible assembly change is deliberately rejected. Use separate engineering checks before releasing any design. The [sanitized history](LIVE.md#share-observations) records operation timings and outcomes. Detailed geometry stays in the client response.
+
+## Repeat the acceptance case
+
+Use a verified empty private worker and a generated V12 reopen-control benchmark with the matching six IPTs. The project-specific CAD files are excluded from Git. The test harness uses local Python and pywin32 solely for fixture construction and independent checks.
+
+```powershell
+python native/test_linked.py $ownedPid $fixtureSource $scratchDirectory
+```
+
+The test creates a fresh five-view drawing from the supplied model, runs two SDK clients and checks invalid, stale and replayed tickets. It verifies source hashes, untouched part hashes, four-instance volume propagation, projected curve changes and independent COM readback. The worker must handle cleanup and licence release even after a failure.
