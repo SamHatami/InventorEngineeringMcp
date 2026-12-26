@@ -29,6 +29,7 @@ builder.Services.AddSingleton<ContributionStore>();
 builder.Services.AddSingleton<Consultation>();
 builder.Services.AddMcpServer(options => options.ServerInstructions = Procedure.Instructions)
     .WithStdioServerTransport()
+    .WithRequestFilters(filters => filters.AddCallToolFilter(ToolErrors.Filter))
     .WithTools<KnowledgeTools>().WithTools<InventorTools>().WithTools<MechanicalTools>()
     .WithTools<LiveTools>().WithTools<TimingTools>().WithTools<ContributionTools>().WithTools<TeamTools>().WithTools<DrawingTools>().WithTools<ProfileTools>().WithTools<Adoption>().WithTools<ApiReference>();
 await builder.Build().RunAsync();

@@ -1,0 +1,20 @@
+# Hosted runners have no Inventor. Full acceptance and the linked operator build stay on a workstation.
+name: Offline checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore Tests/Tests.csproj --locked-mode
+      - run: dotnet build Tests/Tests.csproj -c Release --no-restore
+      - run: dotnet publish Server/Server.csproj -c Release --no-build -o artifacts/server
+      - run: dotnet Tests/bin/Release/net10.0-windows/Tests.dll artifacts/server/InventorEngineeringMcp.dll --offline

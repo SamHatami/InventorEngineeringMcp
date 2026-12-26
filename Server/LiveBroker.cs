@@ -5,20 +5,27 @@ using System.Text.RegularExpressions;
 
 record LiveRequest(string Operation, string File="", string Parameter="", int Mm=0, string Ticket="");
 
-sealed class LiveBroker(AutodeskSession session, string root, bool writes, int pid, Func<LiveRequest,object>? linked)
+// The ID comes from the preview. A client confirms only the edit whose ID it holds. It is not an authorization ticket.
+record EditOutcome(string EditId,string Operation,string Outcome,DateTime CompletedUtc);
+
+// Linked edits call the supplied action with their edit ID immediately before the attempt.
+sealed class LiveBroker(IAutodeskSession session, string root, bool writes, int pid, Func<LiveRequest,Action<string>,object>? linked)
 {
     record Snapshot(DateTime Saved,string Expression,double ModelValue);
-    record Plan(LiveRequest Request, Snapshot Before, DateTime Expires,string Ticket);
+    record Plan(LiveRequest Request, Snapshot Before, DateTime Expires,string Ticket,string EditId);
     Plan? pending;
     bool uncertain;
+    EditOutcome? lastEdit;
+    string? attempted;
 
-    public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,object>? linked=null,Func<string?>? next=null,bool managed=false)
+    public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,Action<string>,object>? linked=null,Func<string?>? next=null,bool managed=false)
     {
         var root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         if(!Directory.Exists(root) || root.StartsWith(@"\\") || Path.GetPathRoot(root)==root)
             throw new ArgumentException("Select a dedicated local folder");
         for(var dir=new DirectoryInfo(root);dir!=null;dir=dir.Parent)
             if(dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new ArgumentException("Linked folder");
+        using var running=new Mutex(false,LiveTools.RunningName(LiveTools.Pipe));
         using var pipe=new NamedPipeServerStream(LiveTools.Pipe,PipeDirection.InOut,1,
             PipeTransmissionMode.Byte,PipeOptions.CurrentUserOnly|PipeOptions.Asynchronous|PipeOptions.FirstPipeInstance);
         using var session=new AutodeskSession(pid);
@@ -44,7 +51,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
                             session.CheckHost();
                             var path=next();
                             if(path==null) { Console.Error.WriteLine("Not verified"); continue; }
-                            broker=new LiveBroker(session,path,false,pid,linked);
+                            broker=new LiveBroker(session,path,false,pid,linked){lastEdit=broker.lastEdit};
                             Console.Error.WriteLine($"Private copies in {path}");
                         }
                         finally { gate.Release(); }
@@ -67,16 +74,9 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
                 if(line is null) continue;
                 var request=JsonSerializer.Deserialize<LiveRequest>(line)!;
                 string result;
-                try
-                {
-                    await gate.WaitAsync();
-                    object value;
-                    try { value=await broker.Execute(request); }
-                    finally { gate.Release(); }
-                    result=JsonSerializer.Serialize(new {ok=true,build=AutodeskSession.Build,value});
-                }
-                catch(Rejected e) { result=Error(broker.uncertain?"inspect_before_retry":e.Message); }
-                catch(Exception) { stop=true; result=Error(broker.uncertain?"inspect_before_retry":"session_lost"); }
+                await gate.WaitAsync();
+                try { (result,stop)=await broker.Handle(request); }
+                finally { gate.Release(); }
                 await output.WriteLineAsync(result).WaitAsync(TimeSpan.FromSeconds(5));
                 await input.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
             }
@@ -84,6 +84,23 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             finally { pipe.Disconnect(); }
             if(stop) { if(managed) throw new InvalidOperationException("Lost managed session"); break; }
         }
+    }
+
+    internal async Task<(string Result,bool Stop)> Handle(LiveRequest request)
+    {
+        string result,outcome="ok";
+        bool stop=false;
+        attempted=null;
+        try
+        {
+            var value=await Execute(request);
+            result=JsonSerializer.Serialize(new {ok=true,build=AutodeskSession.Build,value});
+        }
+        catch(Rejected e) { result=Error(outcome=uncertain?"inspect_before_retry":e.Message); }
+        catch(Exception) { stop=true; result=Error(outcome=uncertain?"inspect_before_retry":"session_lost"); }
+        // A refused request never started an edit, so the earlier outcome and its time stand.
+        if(attempted!=null) lastEdit=new(attempted,request.Operation,outcome,DateTime.UtcNow);
+        return (result,stop);
     }
 
     static string Error(string error)=>JsonSerializer.Serialize(new {ok=false,error,build=AutodeskSession.Build});
@@ -110,12 +127,12 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
     async Task<object> Execute(LiveRequest r)
     {
         session.CheckHost();
-        if(r.Operation=="status") return new {pid,linkedCopies=linked!=null,linkedFiles=linked==null?null:Directory.GetFiles(root).Select(Path.GetFileName).ToArray(), tools=session.Tools, writes=writes&&!uncertain,
+        if(r.Operation=="status") return new {pid,linkedCopies=linked!=null,linkedFiles=linked==null?null:Directory.GetFiles(root).Select(Path.GetFileName).ToArray(), tools=session.Tools, writes=writes&&!uncertain,lastEdit,
             files=(await Pages("get_all_open_documents","documents")).Select(x=>(string?)x!["fullFileName"])
                 .Where(x=>x!=null && string.Equals(Path.GetDirectoryName(x),root,StringComparison.OrdinalIgnoreCase))
                 .Select(x=>Path.GetFileName(x)).ToArray()};
         if(r.Operation is "inspect_project" or "preview_linked" or "apply_linked")
-            return linked?.Invoke(r) ?? throw new Rejected("read_only");
+            return linked?.Invoke(r,id=>attempted=id) ?? throw new Rejected("read_only");
         if(uncertain && r.Operation is "apply" or "preview") throw new Rejected("inspect_before_retry");
         if(r.Operation=="apply")
         {
@@ -128,6 +145,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             if(await Read(target,r.Parameter)!=plan.Before || plan.Expires<=DateTime.UtcNow)
                 throw new Rejected("stale");
             uncertain=true;
+            attempted=plan.EditId;
             var document=new {filePathOrName=target};
             await session.Call("edit_parameter",new {document,parameterName=r.Parameter,expression=$"{r.Mm} mm"});
             var update=await session.Call("update_document",new {document,suppressErrors=false});
@@ -136,7 +154,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             var after=await Read(target,r.Parameter);
             if(Math.Abs(after.ModelValue*10-r.Mm)>1e-7) throw new Rejected("mismatch");
             uncertain=false;
-            return new {r.File,r.Parameter,before=plan.Before.Expression,after=after.Expression,verified=true,saved=false};
+            return new {plan.EditId,r.File,r.Parameter,before=plan.Before.Expression,after=after.Expression,verified=true,saved=false};
         }
         if(r.Operation is not ("inspect" or "preview")) throw new Rejected("unsupported");
         var path=await Open(r.File,r.Operation=="preview");
@@ -153,9 +171,9 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             throw new Rejected("invalid_input");
         var before=await Read(path,r.Parameter);
         if(Math.Abs(before.ModelValue*10-r.Mm)<1e-7) throw new Rejected("unchanged");
-        pending=new(r,before,DateTime.UtcNow.AddMinutes(2),Guid.NewGuid().ToString("N"));
+        pending=new(r,before,DateTime.UtcNow.AddMinutes(2),Guid.NewGuid().ToString("N"),Guid.NewGuid().ToString("N"));
         return new {r.File,r.Parameter,before=before.Expression,after=$"{r.Mm} mm",
-            pending.Ticket,pending.Expires,save=false,update=true};
+            pending.EditId,pending.Ticket,pending.Expires,save=false,update=true};
     }
 
     static void Match(JsonNode info,string path)

@@ -31,6 +31,22 @@ internal sealed partial class ContributionStore
             CREATE INDEX IF NOT EXISTS by_target ON records(target);
             """;
         command.ExecuteNonQuery();
+        AddImportedColumn(db);
+    }
+
+    // Null marks records saved before origin was tracked.
+    private static void AddImportedColumn(SqliteConnection db)
+    {
+        using var transaction = db.BeginTransaction(deferred:false);
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT count(*) FROM pragma_table_info('records') WHERE name='imported'";
+        if (Convert.ToInt32(command.ExecuteScalar()) == 0)
+        {
+            command.CommandText = "ALTER TABLE records ADD COLUMN imported INTEGER";
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
     }
 
     private SqliteConnection Open()
@@ -43,7 +59,7 @@ internal sealed partial class ContributionStore
     internal static string Normalize(string text) => Regex.Replace(text.Trim(),@"\s+"," ").ToUpperInvariant();
 
     internal string Save(string category, string api, string version, string status, object data,
-        string? target = null, string? runId = null)
+        string? target = null, string? runId = null, bool imported = false)
     {
         var payload = JsonSerializer.Serialize(data,Json);
         var key = JsonSerializer.Serialize(new[]{category, Normalize(api),version,target,
@@ -53,8 +69,8 @@ internal sealed partial class ContributionStore
         using var cmd = db.CreateCommand();
         cmd.Transaction = transaction;
         cmd.CommandText = """
-            INSERT INTO records(id,category,api,version,status,target,identity,payload,created)
-            VALUES($id,$category,$api,$version,$status,$target,$key,$payload,$time)
+            INSERT INTO records(id,category,api,version,status,target,identity,payload,created,imported)
+            VALUES($id,$category,$api,$version,$status,$target,$key,$payload,$time,$imported)
             ON CONFLICT(identity) DO NOTHING;
             """;
         cmd.Parameters.AddWithValue("$id","C-"+Guid.NewGuid().ToString("N"));
@@ -66,19 +82,24 @@ internal sealed partial class ContributionStore
         cmd.Parameters.AddWithValue("$key",key);
         cmd.Parameters.AddWithValue("$payload",payload);
         cmd.Parameters.AddWithValue("$time",DateTimeOffset.UtcNow.ToString("O"));
+        cmd.Parameters.AddWithValue("$imported",imported);
         var duplicate = cmd.ExecuteNonQuery() == 0;
-        cmd.CommandText = "SELECT id,payload FROM records WHERE identity=$key";
+        cmd.CommandText = "SELECT id,payload,imported FROM records WHERE identity=$key";
         string id;
+        bool? origin;
         using (var row = cmd.ExecuteReader())
         {
             row.Read();
             id = row.GetString(0);
+            origin = Imported(row,2);
             if (row.GetString(1) != payload)
                 throw new McpException("Run ID already has different evidence. Inspect the original record.");
         }
         transaction.Commit();
-        return JsonSerializer.Serialize(new { id,category,status,version,target,duplicate,review="local, unreviewed" });
+        return JsonSerializer.Serialize(new { id,category,status,version,target,duplicate,imported=origin,review="local, unreviewed" });
     }
+
+    private static bool? Imported(SqliteDataReader row,int column) => row.IsDBNull(column) ? null : row.GetBoolean(column);
 
     internal List<JsonElement> Benchmarks(string query)
     {
@@ -104,7 +125,8 @@ internal sealed partial class ContributionStore
     private const string Summary = """
         SELECT r.id,r.category,r.api,r.version,r.status,r.target,r.created,
           (SELECT count(*) FROM records v WHERE v.target=r.id AND v.status='confirm'),
-          (SELECT count(*) FROM records v WHERE v.target=r.id AND v.status='challenge')
+          (SELECT count(*) FROM records v WHERE v.target=r.id AND v.status='challenge'),
+          r.imported
         FROM records r
         """;
 
@@ -137,9 +159,9 @@ internal sealed partial class ContributionStore
             var challenges = row.GetInt64(8);
             var status = challenges > 0 ? "disputed" : row.GetString(4);
             var target = row.IsDBNull(5) ? null : row.GetString(5);
-            if (brief) results.Add(new {id,category,version,status,target});
+            if (brief) results.Add(new {id,category,version,status,target,imported=Imported(row,9)});
             else results.Add(new {id,category,version,status,target,api=row.GetString(2),created=row.GetString(6),
-                confirmations=row.GetInt64(7),challenges});
+                confirmations=row.GetInt64(7),challenges,imported=Imported(row,9)});
         }
         return results;
     }
@@ -149,7 +171,7 @@ internal sealed partial class ContributionStore
         using var db = Open();
         using var cmd = db.CreateCommand();
         cmd.CommandText = """
-            SELECT id,category,api,version,status,created,payload,target,schema_version
+            SELECT id,category,api,version,status,created,payload,target,schema_version,imported
             FROM records WHERE id=$id OR target=$id ORDER BY created,id
             """;
         cmd.Parameters.AddWithValue("$id",id);
@@ -162,7 +184,7 @@ internal sealed partial class ContributionStore
             records.Add(new { id=row.GetString(0), category=row.GetString(1), api=row.GetString(2),
                 version=row.GetString(3), status=row.GetString(4), created=row.GetString(5),
                 evidence=JsonSerializer.Deserialize<JsonElement>(row.GetString(6)),
-                target=row.IsDBNull(7) ? null : row.GetString(7), schemaVersion=row.GetInt32(8)});
+                target=row.IsDBNull(7) ? null : row.GetString(7), schemaVersion=row.GetInt32(8),imported=Imported(row,9)});
         }
         if (records.Count == 0 && reviewed is null) throw new McpException("Unknown contribution or reviewed ID.");
         return JsonSerializer.Serialize(new {id,reviewed,disputed,untrustedLocalEvidence=records});

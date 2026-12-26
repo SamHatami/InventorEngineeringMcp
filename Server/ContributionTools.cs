@@ -7,6 +7,8 @@ using System.Text.RegularExpressions;
 [McpServerToolType]
 internal sealed class ContributionTools(ContributionStore store, Catalog catalog)
 {
+    internal bool Imported { get; init; }
+
     [McpServerTool(Name="get_contribution_guidelines", ReadOnly=true, OpenWorld=false)]
     [Description("Read the end-of-task checklist, evidence requirements, deduplication and independent review procedure.")]
     public string Guidelines() => Procedure.Guidelines;
@@ -43,7 +45,7 @@ internal sealed class ContributionTools(ContributionStore store, Catalog catalog
         var proof = evidence is null ? null : Clean(evidence);
         return store.Save("finding",Clean(api,160),Version(version),proof is null ? "hypothesis" : "observed",
             new {title=Clean(title,200),expected=Clean(expected),observed=Clean(observed),
-                reproduction=Clean(reproduction),evidence=proof});
+                reproduction=Clean(reproduction),evidence=proof},imported:Imported);
     }
 
     [McpServerTool(Name="submit_benchmark", Destructive=false, Idempotent=true, OpenWorld=false)]
@@ -59,7 +61,7 @@ internal sealed class ContributionTools(ContributionStore store, Catalog catalog
         var summary = JsonSerializer.Deserialize<JsonElement>(new TimingTools(store).Compare(operation,baselineMs,candidateMs));
         return store.Save("benchmark",Clean(api,160),Version(version),"observed",
             new {operation,runId,fixture=Clean(fixture),baseline=Clean(baseline),candidate=Clean(candidate),
-                boundaries=Clean(boundaries),equivalence=Clean(equivalence),baselineMs,candidateMs,summary},runId:runId);
+                boundaries=Clean(boundaries),equivalence=Clean(equivalence),baselineMs,candidateMs,summary},runId:runId,imported:Imported);
     }
 
     [McpServerTool(Name="propose_best_practice", Destructive=false, Idempotent=true, OpenWorld=false)]
@@ -71,7 +73,7 @@ internal sealed class ContributionTools(ContributionStore store, Catalog catalog
             url.UserInfo.Length!=0 || url.IsLoopback || url.Query.Length!=0)
             source = RequireTarget(source);
         return store.Save("proposal",Clean(api,160),Version(version),"proposed",
-            new {recommendation=Clean(recommendation),rationale=Clean(rationale),applicability=Clean(applicability),source});
+            new {recommendation=Clean(recommendation),rationale=Clean(rationale),applicability=Clean(applicability),source},imported:Imported);
     }
 
     [McpServerTool(Name="submit_validation", Destructive=false, Idempotent=true, OpenWorld=false)]
@@ -84,7 +86,7 @@ internal sealed class ContributionTools(ContributionStore store, Catalog catalog
             throw new McpException("Outcome must be confirm, challenge or inconclusive.");
         runId=Clean(runId,120);
         return store.Save("validation",id,Version(version),outcome,
-            new {runId,outcome,reproduction=Clean(reproduction),evidence=Clean(evidence)},id,runId);
+            new {runId,outcome,reproduction=Clean(reproduction),evidence=Clean(evidence)},id,runId,Imported);
     }
 
     private string RequireTarget(string target)
@@ -116,8 +118,16 @@ internal sealed class ContributionTools(ContributionStore store, Catalog catalog
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length>limit)
             throw new McpException($"Provide a nonempty field up to {limit} characters.");
-        if (Regex.IsMatch(text,@"(?i)(?:\b[a-z]:[\\/]|\\\\|/users/|/home/|authorization\s*:|(?:password|api[_-]?key|token)\s*[:=]|-----BEGIN .*PRIVATE KEY)"))
-            throw new McpException("Remove local paths or credential-like content before submitting.");
+        if (Sensitive.IsMatch(text))
+            throw new McpException("Remove local paths, model filenames, email addresses or credential-like content before submitting.");
         return text.Trim();
     }
+
+    // A basic screen. Contributors still sanitize their own text. cancellationToken arguments are ordinary code.
+    private static readonly Regex Sensitive=new(string.Join('|',
+        @"\b[a-z]:[\\/]|\\\\|/users/|/home/",
+        @"authorization\s*:|(?:password|api[_-]?key|(?<!cancellation)token)\s*[:=]|-----BEGIN .*PRIVATE KEY",
+        @"\bbearer\s+[\w.~+/-]{16,}|\bgh[pousr]_[a-z0-9]{20,}|\bgithub_pat_\w{20,}|\bxox[a-z]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}\b|\bsk-[\w-]{20,}|\beyJ[\w-]{10,}\.[\w-]{10,}",
+        @"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b",
+        @"[\w)\]-]\.(?:ipt|iam|idw|ipn|dwg)\b"),RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 }

@@ -9,13 +9,17 @@ internal sealed class TeamTools(ContributionStore store,Catalog catalog)
     [Description("Prepare one local untrusted receipt for manual review and Git sharing. Review all fields for privacy. Does not publish.")]
     public string Package(string id)
     {
-        var record=JsonDocument.Parse(new ContributionTools(store,catalog).Get(id)).RootElement
-            .GetProperty("untrustedLocalEvidence").EnumerateArray().Single(r=>r.GetProperty("id").GetString()==id);
+        using var receipt=JsonDocument.Parse(new ContributionTools(store,catalog).Get(id));
+        var key=receipt.RootElement.GetProperty("id").GetString();
+        var record=receipt.RootElement.GetProperty("untrustedLocalEvidence").EnumerateArray()
+            .FirstOrDefault(r=>r.GetProperty("id").GetString()==key);
+        if(record.ValueKind==JsonValueKind.Undefined)
+            throw new ArgumentException("Supply a local C- receipt ID. Reviewed rules are shared through Git.");
         return JsonSerializer.Serialize(new {format="inventor-evidence-1",untrusted=record});
     }
 
     [McpServerTool(Name="import_contribution",Destructive=false,Idempotent=true,OpenWorld=false)]
-    [Description("After manual review import one JSON packet into the local provisional inbox. For validation or proposal referencing a foreign receipt supply its verified local equivalent as localTarget. No automatic approval.")]
+    [Description("After manual review import one JSON packet into the local provisional inbox. For validation or proposal referencing a foreign receipt supply its verified local equivalent as localTarget. The new receipt is marked imported. No automatic approval.")]
     public string Import(string packet,string? localTarget=null)
     {
         if(packet.Length>200000) throw new ArgumentException("Packet too large");
@@ -31,7 +35,7 @@ internal sealed class TeamTools(ContributionStore store,Catalog catalog)
         string S(string key)=>e.GetProperty(key).GetString()!;
         string Target(string key)=>key.StartsWith("C-",StringComparison.OrdinalIgnoreCase)?
             localTarget??throw new ArgumentException("Map the original receipt to a reviewed local target"):key;
-        var tools=new ContributionTools(store,catalog);
+        var tools=new ContributionTools(store,catalog){Imported=true};
         return r.GetProperty("category").GetString() switch
         {
             "finding"=>tools.Finding(api,v,S("title"),S("expected"),S("observed"),S("reproduction"),S("evidence")),

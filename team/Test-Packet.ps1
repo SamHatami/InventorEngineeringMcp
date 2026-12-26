@@ -13,7 +13,7 @@ if ($doc.format -cne 'inventor-evidence-1' -or $r.schemaVersion -ne 1 -or
     throw 'Expected one exported MCP packet named after its receipt'
 }
 $normalized = $doc | ConvertTo-Json -Depth 100 -Compress
-if ($normalized -match '(?i)\b[a-z]:[\\/]|\\\\\\\\|/(users|home)/|\.(ipt|iam|idw|dwg|tank)\b|[\w.+-]+@[\w.-]+\.\w+|bearer\s+|api[_-]?key|password') {
+if ($normalized -match '(?i)\b[a-z]:[\\/]|\\\\\\\\|/(users|home)/|\.(ipt|iam|idw|dwg|tank)\b|[\w.+-]+@[\w.-]+\.\w+|bearer\s+|\bgh[pousr]_[a-z0-9]{20,}|\bgithub_pat_\w{20,}|\bxox[a-z]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}\b|\bsk-[\w-]{20,}|\beyJ[\w-]{10,}\.[\w-]{10,}|api[_-]?key|password') {
     throw 'Potential sensitive material. Do not share.'
 }
 Write-Output 'Basic screening passed. Inspect all fields manually before sharing. No import or publication occurred.'

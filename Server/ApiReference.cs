@@ -13,6 +13,7 @@ internal sealed class ApiReference(Catalog catalog)
     static Dictionary<string,Entry[]> Load(int year)
     {
         var path=Path.ChangeExtension(Interop.FileFor(year),".xml");
+        if(!File.Exists(path)) throw new InvalidOperationException($"Missing Inventor {year} interop documentation (XML).");
         var doc=XDocument.Load(path);
         if(doc.Root?.Element("assembly")?.Element("name")?.Value!="Inventor")
             throw new InvalidDataException("Expected Autodesk interop documentation");
@@ -31,7 +32,7 @@ internal sealed class ApiReference(Catalog catalog)
         if(string.IsNullOrWhiteSpace(query) || query.Length>128 || offset<0)
             throw new ArgumentException("Supply a keyword and nonnegative offset");
         var api=Interop.For(year);
-        var index=Cache.GetOrAdd(year,y=>new(()=>Load(y))).Value;
+        var index=Cache.GetOrAdd(year,y=>new(()=>Load(y),LazyThreadSafetyMode.PublicationOnly)).Value;
         var filter=new System.Text.RegularExpressions.Regex(
             @"\b(must|only valid|not valid|returns nothing|will fail|read.only|cannot be)\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -50,7 +51,7 @@ internal sealed class ApiReference(Catalog catalog)
         if(string.IsNullOrWhiteSpace(type) || type.Length>128 || member.Length>128 || offset<0)
             throw new ArgumentException("Supply a type and nonnegative offset");
         var api=Interop.For(year);
-        var index=Cache.GetOrAdd(year,y=>new(()=>Load(y))).Value;
+        var index=Cache.GetOrAdd(year,y=>new(()=>Load(y),LazyThreadSafetyMode.PublicationOnly)).Value;
         var key=type.Trim();
         if(key.StartsWith("Inventor.",StringComparison.OrdinalIgnoreCase))key=key[9..];
         var hits=index.GetValueOrDefault(key,[]).Where(x=>x.name.Split('.')[1].Contains(member.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
