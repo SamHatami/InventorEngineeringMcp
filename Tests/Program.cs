@@ -65,7 +65,7 @@ if (args is [_, "--live",var phase,_])
     }
     var status=await Live("live_status",new {});
     Require(status.GetProperty("tools").GetArrayLength()>=46,"catalogue incomplete");
-    if(phase=="linked")
+    if(phase is "linked" or "nested" or "fault")
     {
         Require(status.GetProperty("linkedCopies").GetBoolean(),"Linked broker not active");
         var target=new {file="SUP-LEGS.ipt",parameter="d0",mm=1100};
@@ -73,6 +73,17 @@ if (args is [_, "--live",var phase,_])
         await Live("apply_linked_change",new {ticket="fake"},"invalid_ticket");
         var copy=Environment.GetEnvironmentVariable("IE_TEST_PRIVATE_COPY")!;
         Require(Path.GetFileName(copy).StartsWith("run-"),"Need test private clone");
+        if(phase=="fault")
+        {
+            var plan=await Live("preview_linked_change",target);
+            Require(plan.GetProperty("saves").EnumerateArray().Select(f=>f.GetString())
+                .SequenceEqual(new[]{"SUP-LEGS.ipt","V12-reopen-control.iam","Parent.iam","Tank.idw"}),"Wrong save order");
+            var faultToken=plan.GetProperty("Ticket").GetString();
+            await Live("apply_linked_change",new {ticket=faultToken},"inspect_before_retry");
+            await Live("apply_linked_change",new {ticket=faultToken},"invalid_ticket");
+            await Live("preview_linked_change",target,"read_only");
+            return;
+        }
         var first=await Live("preview_linked_change",target);
         Require(first.GetProperty("output").GetString()==copy,"Unexpected private directory");
         var tempFile=Path.Combine(copy,target.file);
@@ -97,6 +108,16 @@ if (args is [_, "--live",var phase,_])
             value.GetProperty("saved").GetBoolean() && value.GetProperty("after").GetProperty("Mm").GetDouble()==1100,raw);
         var initial=value.GetProperty("before");
         var final=value.GetProperty("after");
+        if(phase=="nested")
+        {
+            var rows=final.GetProperty("Bom");
+            Require(rows.GetArrayLength()==7 && rows.GetRawText()==initial.GetProperty("Bom").GetRawText() &&
+                rows.EnumerateArray().Single(r=>r.GetProperty("File").GetString()=="SUP-LEGS.ipt")
+                    .GetProperty("Extended").GetInt32()==4,"Invalid structured BOM");
+            Require(initial.GetProperty("Dimensions")[0].GetProperty("ModelValue").GetDouble()==103 &&
+                final.GetProperty("Dimensions")[0].GetProperty("ModelValue").GetDouble()==110,
+                "Projected dimension did not follow extrusion");
+        }
         double Delta(string key)=>final.GetProperty(key).GetDouble()-initial.GetProperty(key).GetDouble();
         Require(Math.Abs(Delta("AssemblyCm3")-4*Delta("PartCm3"))<0.001 && Delta("PartCm3")>0,
             "Expected four instances of the leg");

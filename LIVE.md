@@ -1,4 +1,4 @@
-# Inventor Engineering 0.5.0
+# Inventor Engineering 0.6.0
 
 This page covers the standard broker. For the two linked tools use the [separate linked copy operator](LINKED.md).
 

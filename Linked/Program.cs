@@ -2,26 +2,58 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 // Separate operator process. The stdio server has no interop reference.
-if(args is not ["--copy-and-save",var host,var directory] || !int.TryParse(host,out var pid))
-    throw new ArgumentException("Expected --copy-and-save PID dedicated-local-folder");
-var source=new DirectoryInfo(directory);
-for(var dir=source;dir!=null;dir=dir.Parent)
+if(args is not ["--copy-and-save" or "--recover" or "--test-fail-after-part",var host,var directory]
+    || !int.TryParse(host,out var pid))
+    throw new ArgumentException("Expected --copy-and-save PID dedicated-local-folder or --recover PID incomplete-run");
+var supplied=new DirectoryInfo(directory);
+bool recover=args[0]=="--recover";
+var source=recover ? supplied.Parent??throw new ArgumentException("Expected a run directory") : supplied;
+for(var dir=supplied;dir!=null;dir=dir.Parent)
     if(dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new ArgumentException("Linked path");
 if(source.Parent==null || source.FullName.StartsWith(@"\\") ||
     new DriveInfo(source.Root.FullName).DriveType!=DriveType.Fixed) throw new ArgumentException("Require local storage");
-var inputs=source.GetFiles().Where(f=>f.Extension.ToLowerInvariant() is ".ipt" or ".iam" or ".idw").ToArray();
-if(inputs.Count(x=>x.Extension.Equals(".iam",StringComparison.OrdinalIgnoreCase))!=1 ||
+FileInfo[] Inputs()=>source.GetFiles().Where(f=>f.Extension.ToLowerInvariant() is ".ipt" or ".iam" or ".idw").ToArray();
+var inputs=Inputs();
+if(inputs.Count(x=>x.Extension.Equals(".iam",StringComparison.OrdinalIgnoreCase))<1 ||
    inputs.Count(x=>x.Extension.Equals(".idw",StringComparison.OrdinalIgnoreCase))!=1 ||
    !inputs.Any(x=>x.Extension.Equals(".ipt",StringComparison.OrdinalIgnoreCase)) ||
    inputs.Any(x=>x.Attributes.HasFlag(FileAttributes.ReparsePoint)))
-    throw new ArgumentException("Expected one IAM, one IDW and local IPT files");
+    throw new ArgumentException("Expected one or more IAMs, one IDW and local IPT files");
+if(File.Exists(Path.Combine(source.FullName,".ie-pending")))
+    throw new ArgumentException("Incomplete inputs. Use --recover with the incomplete run directory.");
+var baseline=Manifest(inputs.Select(f=>f.FullName));
+var previous=Path.Combine(supplied.FullName,".ie-pending");
+if(recover && (!Regex.IsMatch(supplied.Name,@"\Arun-[a-f0-9]{32}\z") ||
+   File.Exists(Path.Combine(supplied.FullName,".ie-verified")) ||
+   !File.Exists(previous) || File.GetAttributes(previous).HasFlag(FileAttributes.ReparsePoint) ||
+   File.ReadAllText(previous)!=baseline))
+    throw new InvalidDataException("Recovery requires an incomplete run and unchanged source set");
 var root=source.CreateSubdirectory("run-"+Guid.NewGuid().ToString("N")).FullName;
+var marker=Path.Combine(root,".ie-pending");
+File.WriteAllText(marker,baseline);
 var files=inputs.Select(x=>x.CopyTo(Path.Combine(root,x.Name),false).FullName).ToArray();
-var job=new LinkedJob(pid,root,files);
+if(Manifest(files)!=baseline) throw new InvalidDataException("Copy mismatch");
+var job=new LinkedJob(pid,root,files,args[0]=="--test-fail-after-part",()=>
+{
+    if(Manifest(Inputs().Select(f=>f.FullName))!=baseline || File.ReadAllText(marker)!=baseline)
+        throw new InvalidDataException("Source changed during run");
+    File.Move(marker,Path.Combine(root,".ie-verified"));
+});
 Console.Error.WriteLine($"Private copies in {root}");
 await LiveBroker.Run(pid,root,false,job.Execute);
 
-sealed class LinkedJob(int pid,string root,string[] files)
+static string Manifest(IEnumerable<string> paths)
+{
+    var entries=paths.OrderBy(x=>x,StringComparer.Ordinal).Select(path=>
+    {
+        if(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new InvalidDataException();
+        using var stream=File.OpenRead(path);
+        return new {name=Path.GetFileName(path),sha256=Convert.ToHexString(SHA256.HashData(stream))};
+    });
+    return System.Text.Json.JsonSerializer.Serialize(entries);
+}
+
+sealed class LinkedJob(int pid,string root,string[] files,bool fault,Action verify)
 {
     sealed record Plan(LiveRequest Input,string Ticket,DateTime Expires,string Signature,Reading Before);
     Plan? pending;
@@ -48,7 +80,10 @@ sealed class LinkedJob(int pid,string root,string[] files)
             if(plan.Expires<=DateTime.UtcNow) throw new Rejected("expired");
             if(plan.Signature!=Fingerprint()) throw new Rejected("stale");
             consumed=true;
-            return Run(plan.Input,plan);
+            var result=Run(plan.Input,plan);
+            try { verify(); }
+            catch(Exception) { throw new Rejected("inspect_before_retry"); }
+            return result;
         }
         if(consumed) throw new Rejected("read_only");
         pending=null;
@@ -61,7 +96,7 @@ sealed class LinkedJob(int pid,string root,string[] files)
         if(Math.Abs(before.Mm-request.Mm)<1e-6) throw new Rejected("unchanged");
         pending=new(request,Guid.NewGuid().ToString("N"),DateTime.UtcNow.AddMinutes(2),signature,before);
         return new {request.File,request.Parameter,before,afterMm=request.Mm,pending.Ticket,pending.Expires,
-            output=root,saves=new[]{request.File,Path.GetFileName(Model(".iam")),Path.GetFileName(Model(".idw"))}};
+            output=root,saves=before.Assemblies.Prepend(request.File).Append(Path.GetFileName(Model(".idw"))).ToArray()};
     }
 
     string Model(string extension)=>files.Single(f=>f.EndsWith(extension,StringComparison.OrdinalIgnoreCase));
@@ -71,7 +106,7 @@ sealed class LinkedJob(int pid,string root,string[] files)
         object? result=null;
         var worker=new Thread(()=>
         {
-            var set=new DocumentSet(pid,files,Path.Combine(root,input.File),Model(".iam"),Model(".idw"),input.Parameter);
+            var set=new DocumentSet(pid,files,Path.Combine(root,input.File),Model(".idw"),input.Parameter,fault);
             try
             {
                 result=plan==null ? set.Preview() : set.Apply(plan.Before,input.Mm,plan.Expires);

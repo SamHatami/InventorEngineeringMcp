@@ -1,3 +1,27 @@
+# v0.6.0 · 2026-12-26
+
+Windows, Inventor Professional 2027.2 build 31.20.33400.0. Locked Release builds and the 24-tool SDK suite passed. The linked operator source passed the installed review tool with zero findings and zero binding errors. The test used two independent stdio clients, an isolated Inventor worker and a private copy of a generated Tank benchmark. [Operating procedure](LINKED.md) · [16 sanitized observations](evidence/2027-2-nested.jsonl).
+
+A separate live regression passed the original flat v0.5 fixture, including independent readback and unchanged sources. Both private workers finished with zero open documents and released the licence.
+
+## Nested assembly and recovery
+
+A new parent contained the original six-part assembly. The IDW contained five views and one horizontal linear dimension. A preliminary probe found that the longest projected leg edge was only 1010 mm. Two outer endpoints included the missing 20 mm end section and gave an attached 1030 mm dimension.
+
+The first apply threw a controlled managed exception immediately after saving the leg. Only the staged IPT changed. The operator closed the documents and refused ticket replay. A second operator verified the source manifest, created a sibling run and required a new preview. The clients tested timestamp invalidation, previewed again and saved the leg, child IAM, parent IAM and IDW in that order. The recovered output passed all reopening checks. The incomplete output, original inputs and five untouched output IPTs retained their expected hashes.
+
+| Check | Baseline | Reopened |
+|---|---:|---:|
+| Extrusion and attached drawing dimension | 1030 mm | 1100 mm |
+| Structured BOM rows including parent’s child | 7 | 7 |
+| Support leg quantity | 4 | 4 |
+| Support volume | 4109.448 cm³ | 4338.816 cm³ |
+| Top-level volume | 358075.082 cm³ | 358992.553 cm³ |
+
+The assembly volume change agreed with four leg changes within 0.001 cm³. Two assembly views changed projected endpoints. Independent Python COM readback verified the saved dimension, BOM quantity, view freshness and volumes. The successful preview immediately before apply took 1359 ms. Apply took 3943 ms including preflight, updates, BOM and drawing checks, four saves, unload, reopen and comparison. Startup, copying, recovery setup and independent COM readback are excluded. This is one measurement.
+
+The test covers a managed failure between file writes. Inventor termination, a power loss, concurrent editing, arbitrary BOM structures and other drawing types remain untested. Local provisional receipts are C-73944f872d564ab09def5a397cf45b2e for F1 and C-b694692e5e2148be87cde2e628fbd516 for the dimension probe.
+
 # v0.5.0 · 2026-12-26
 
 Locked restore and Release builds passed without warnings or errors. The installed stdio server exercised 24 tools including negative cases. The linked operator source passed the SDK review with zero binding errors and zero findings. The standard broker repeated its 51-occurrence and two-client edit tests in a separate private session.

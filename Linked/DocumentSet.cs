@@ -6,14 +6,18 @@ using System.Text.RegularExpressions;
 using Path=System.IO.Path;
 
 record Projection(int Curves,string Endpoints,double WidthCm,double HeightCm,bool Assembly);
-record Reading(double Mm,double PartCm3,double AssemblyCm3,Projection[] Views)
+record Annotation(int Sheet,int Index,int Type,double ModelValue,bool Linear);
+record LineItem(string Key,string File,int Quantity,int Extended,string Total);
+record Reading(double Mm,double PartCm3,double AssemblyCm3,Projection[] Views,
+    string[] Assemblies,LineItem[] Bom,Annotation[] Dimensions)
 {
     internal static bool Near(double a,double b)=>Math.Abs(a-b)<=1e-7*Math.Max(1,Math.Abs(a));
     internal bool Same(Reading b)=>Near(Mm,b.Mm) && Near(PartCm3,b.PartCm3) &&
-        Near(AssemblyCm3,b.AssemblyCm3) && Views.SequenceEqual(b.Views);
+        Near(AssemblyCm3,b.AssemblyCm3) && Views.SequenceEqual(b.Views) &&
+        Assemblies.SequenceEqual(b.Assemblies) && Bom.SequenceEqual(b.Bom) && Dimensions.SequenceEqual(b.Dimensions);
 }
 
-sealed class DocumentSet(int pid,string[] files,string target,string assembly,string drawing,string parameter)
+sealed class DocumentSet(int pid,string[] files,string target,string drawing,string parameter,bool fault)
 {
     [DllImport("oleaut32.dll",PreserveSig=false)]
     static extern void GetActiveObject(ref Guid clsid,IntPtr reserved,[MarshalAs(UnmanagedType.IUnknown)] out object value);
@@ -26,6 +30,8 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
     PartDocument part=null!;
     Parameter length=null!;
     Document[] docs=[];
+    AssemblyDocument[] chain=[];
+    bool nested;
     public string Stage {get;private set;}="attach";
 
     static void Check(bool valid)
@@ -64,9 +70,9 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
                         !reference.ReferenceInternalNameDifferent &&
                         files.Any(f=>SamePath(f,((Document)reference.ReferencedDocument).FullFileName)));
             }
-            model=(AssemblyDocument)docs.Single(d=>SamePath(d.FullFileName,assembly));
+            ResolveGraph();
             part=(PartDocument)docs.Single(d=>SamePath(d.FullFileName,target));
-            Check(model.ReferencedDocuments.Cast<Document>().Any(d=>SamePath(d.FullFileName,target)));
+
             Stage="model state";
             var def=part.ComponentDefinition;
             Check(def.ModelStates.Count==1 && model.ComponentDefinition.ModelStates.Count==1 &&
@@ -101,6 +107,72 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
 
     static bool SamePath(string x,string y)=>StringComparer.OrdinalIgnoreCase.Equals(x,y);
 
+    void ResolveGraph()
+    {
+        Stage="assembly graph";
+        var all=docs.Where(d=>d.DocumentType==DocumentTypeEnum.kAssemblyDocumentObject)
+            .Select(d=>(AssemblyDocument)d).ToArray();
+        model=all.Single(candidate=>!all.Any(parent=>parent.ReferencedDocuments.Cast<Document>()
+            .Any(child=>SamePath(child.FullFileName,candidate.FullFileName))));
+        Check(model.AllReferencedDocuments.Count==files.Length-2);
+        // Each ancestor contains strictly more transitive references than its child.
+        chain=all.Where(a=>a.AllReferencedDocuments.Cast<Document>().Any(d=>SamePath(d.FullFileName,target)))
+            .OrderBy(a=>a.AllReferencedDocuments.Count).ThenBy(a=>a.FullFileName,StringComparer.Ordinal).ToArray();
+        Check(chain.Length>0 && SamePath(chain.Last().FullFileName,model.FullFileName));
+        Check(all.All(a=>a.ComponentDefinition.ModelStates.Count==1));
+        nested=all.Length>1;
+    }
+
+    LineItem[] ReadBom()
+    {
+        Stage="structured BOM";
+        var bom=model.ComponentDefinition.BOM;
+        if(!nested && (!bom.StructuredViewEnabled || bom.StructuredViewFirstLevelOnly)) return [];
+        Check(bom.StructuredViewEnabled && !bom.StructuredViewFirstLevelOnly);
+        var view=bom.BOMViews.Cast<BOMView>().Single(v=>v.ViewType==BOMViewTypeEnum.kStructuredBOMViewType);
+        List<LineItem> result=[];
+        void Visit(BOMRowsEnumerator rows,string parent,int multiplier)
+        {
+            foreach(BOMRow row in rows)
+            {
+                Check(!row.Merged && !row.TotalQuantityOverridden && row.ComponentDefinitions.Count==1 &&
+                    row.ItemQuantity>0 && !string.IsNullOrWhiteSpace(row.ItemNumber));
+                var file=((Document)row.ComponentDefinitions[1].Document).FullFileName;
+                Check(files.Any(f=>SamePath(f,file)));
+                var key=parent+"/"+row.ItemNumber;
+                int count=checked(multiplier*row.ItemQuantity);
+                result.Add(new(key,Path.GetFileName(file),row.ItemQuantity,count,row.TotalQuantity));
+                var children=row.ChildRows;
+                if(children!=null) Visit(children,key,count);
+            }
+        }
+        Visit(view.BOMRows,"",1);
+        Check(result.Select(r=>r.Key).Distinct().Count()==result.Count);
+        Check(files.Where(f=>!SamePath(f,drawing) && !SamePath(f,model.FullFileName))
+            .All(f=>result.Any(row=>SamePath(row.File,Path.GetFileName(f)))));
+        return result.OrderBy(x=>x.Key,StringComparer.Ordinal).ToArray();
+    }
+
+    Annotation[] ReadDimensions()
+    {
+        Stage="drawing dimensions";
+        List<Annotation> result=[];
+        int page=0;
+        foreach(Sheet s in sheet.Sheets)
+        {
+            page++;
+            var dims=s.DrawingDimensions;
+            for(int i=1;i<=dims.Count;i++)
+            {
+                var dim=dims[i];
+                Check(dim.Attached && !dim.ModelValueOverridden && !dim.HideValue && double.IsFinite(dim.ModelValue));
+                bool linear=dim.Type==ObjectTypeEnum.kLinearGeneralDimensionObject;
+                result.Add(new(page,i,(int)dim.Type,Math.Round(dim.ModelValue,7),linear));
+            }
+        }
+        return result.ToArray();
+    }
+
     public Reading Preview()
     {
         Attach();
@@ -115,13 +187,13 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
             var current=Measure();
             Stage="preflight";
             Check(baseline.Same(current) && DateTime.UtcNow<expires && docs.All(d=>!d.Dirty));
-            Check(part.IsModifiable && model.IsModifiable && sheet.IsModifiable);
+            Check(part.IsModifiable && chain.All(a=>a.IsModifiable) && sheet.IsModifiable);
             Stage="edit";
             length.Expression=$"{mm} mm";
             Stage="part update";
             Check(part.Update2(false));
             Stage="assembly update";
-            Check(model.Update2(false));
+            foreach(var ancestor in chain) Check(ancestor.Update2(false));
             Stage="drawing update";
             Check(sheet.Update2(false));
             var after=Measure();
@@ -132,15 +204,33 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
             Check(current.Views.Length==after.Views.Length &&
                 current.Views.Zip(after.Views).Any(pair=>pair.First.Assembly && pair.Second.Assembly &&
                     pair.First!=pair.Second));
+            Stage="BOM invariance";
+            Check(current.Bom.SequenceEqual(after.Bom));
+            Stage="dimension propagation";
+            Check(current.Dimensions.Length==after.Dimensions.Length);
+            var pairs=current.Dimensions.Zip(after.Dimensions).ToArray();
+            Check(pairs.All(p=>p.First.Sheet==p.Second.Sheet && p.First.Index==p.Second.Index &&
+                p.First.Type==p.Second.Type));
+            if(nested || current.Dimensions.Any(d=>d.Linear && Reading.Near(d.ModelValue*10,current.Mm)))
+                Check(pairs.Any(p=>p.First.Linear && Reading.Near(p.First.ModelValue*10,current.Mm) &&
+                    Reading.Near(p.Second.ModelValue*10,mm)));
             Stage="save scope";
             Check(docs.All(d=>!d.Dirty || SamePath(d.FullFileName,target) ||
-                SamePath(d.FullFileName,assembly) || SamePath(d.FullFileName,drawing)));
+                chain.Any(a=>SamePath(d.FullFileName,a.FullFileName)) || SamePath(d.FullFileName,drawing)));
             Check(!docs.Any(d=>!files.Any(f=>SamePath(f,d.FullFileName))) && app.Documents.Count==files.Length);
             Stage="save part";
             part.Save2(false);
+            if(fault)
+            {
+                Stage="injected after part save";
+                throw new IOException();
+            }
             Stage="save assembly";
-            Check(model.Update2(false));
-            model.Save2(false);
+            foreach(var ancestor in chain)
+            {
+                Check(ancestor.Update2(false));
+                ancestor.Save2(false);
+            }
             Stage="save drawing";
             Check(sheet.Update2(false));
             WaitForViews();
@@ -176,7 +266,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
         Check(docs.All(d=>!d.RequiresUpdate) && length.HealthStatus==HealthStatusEnum.kUpToDateHealth &&
             part.ComponentDefinition.Features.Cast<PartFeature>().All(f=>f.HealthStatus==HealthStatusEnum.kUpToDateHealth));
         Stage="assembly constraints";
-        Check(model.ComponentDefinition.Constraints.Cast<AssemblyConstraint>()
+        Check(chain.SelectMany(a=>a.ComponentDefinition.Constraints.Cast<AssemblyConstraint>())
             .All(c=>c.HealthStatus==HealthStatusEnum.kUpToDateHealth));
         Stage="solid volumes";
         double a=part.ComponentDefinition.MassProperties.Volume;
@@ -185,13 +275,14 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
         Stage="projection";
         var results=views.Select(View).ToArray();
         Check(results.Any(v=>v.Assembly));
-        return new(length.ModelValue*10,a,b,results);
+        return new(length.ModelValue*10,a,b,results,
+            chain.Select(x=>Path.GetFileName(x.FullFileName)).ToArray(),ReadBom(),ReadDimensions());
     }
 
     Projection View(DrawingView view)
     {
         var path=((Document)view.ReferencedDocumentDescriptor.ReferencedDocument).FullFileName;
-        Check(SamePath(path,assembly) || SamePath(path,target));
+        Check(SamePath(path,model.FullFileName) || SamePath(path,target));
         List<string> points=[];
         var curves=view.DrawingCurves[Type.Missing];
         Check(curves.Count>0);
@@ -202,6 +293,6 @@ sealed class DocumentSet(int pid,string[] files,string target,string assembly,st
         }
         points.Sort(StringComparer.Ordinal);
         var hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|",points))));
-        return new(curves.Count,hash,Math.Round(view.Width,5),Math.Round(view.Height,5),SamePath(path,assembly));
+        return new(curves.Count,hash,Math.Round(view.Width,5),Math.Round(view.Height,5),SamePath(path,model.FullFileName));
     }
 }

@@ -1,6 +1,6 @@
-# Linked model changes in v0.5
+# Linked model changes in v0.6
 
-Use this operator when one feature-driving length must change in a **private copy** of a flat Inventor project. It checks the part, assembly and projected drawing before saving. For in-memory work on an already open document, use the [standard broker](LIVE.md).
+Use this operator when one feature-driving length must change in a **private copy** of an Inventor project with a single top-level assembly. It checks the part, assembly and projected drawing before saving. For in-memory work on an already open document, use the [standard broker](LIVE.md).
 
 ## Build and start
 
@@ -15,7 +15,7 @@ dotnet Tests/bin/Release/net10.0-windows/Tests.dll artifacts/server/InventorEngi
 
 Follow the [site worker and licence procedure](native/README.md). Start one isolated, empty, signed-in Inventor Professional 2027.2 session on build 31.20.33400.0. Stop the standard broker first. Disable competing raw Autodesk clients. Use a dedicated test account or exclusive workstation. The current-user pipe trusts clients under the same Windows account. Leave the host untouched while the operator runs.
 
-Use only trusted, disposable models with no external automation. Opening a document can run installed add-ins or embedded rules. Reference checks happen after opening. This operator does not sandbox Inventor. Choose a local folder with one IDW, one IAM and all its IPT files at the top level. The IDW must reference the IAM. Only assembly and target-part views are supported. Avoid unrelated files, external references, nested assemblies, unresolved references, iParts, Content Center parts and multiple model states. Use clean files in the current format.
+Use only trusted, disposable models with no external automation. Opening a document can run installed add-ins or embedded rules. Reference checks happen after opening. This operator does not sandbox Inventor. Choose a local folder with one IDW, the parent IAM, any nested IAM files and all referenced IPTs together in the same folder. The IDW must reference the IAM. Only top-level assembly and target-part views are supported. Avoid unrelated files, external references, unresolved references, iParts, Content Center parts and multiple model states. Use clean files in the current format.
 
 ```powershell
 $ownedPid = Read-Host 'Verified Inventor PID'
@@ -28,18 +28,34 @@ Startup creates a fresh run directory inside the supplied folder and copies the 
 ## Agent procedure
 
 1. Call `live_status`. Check `linkedCopies` and `linkedFiles`. The standard in-memory write flag stays false in this mode.
-2. Call `preview_linked_change` with the exact IPT leaf name, a driving model parameter name and positive whole millimetres. Example input for the test fixture is `{"file":"SUP-LEGS.ipt","parameter":"d0","mm":1100}`. Never infer the meaning of d0 on another model. The current expression must be a positive numeric mm or cm literal or zero. The requested range is 1 through 100000 mm.
-3. Review the baseline measurements, output directory and three save targets. Obtain authorization for that exact change. Any new preview invalidates the previous ticket. Tickets expire after two minutes.
+2. For nested models prepare the all-level structured BOM and an attached linear dimension tracking the requested length. Call `preview_linked_change` with the exact IPT leaf name, a driving model parameter name and positive whole millimetres. Example input for the test fixture is `{"file":"SUP-LEGS.ipt","parameter":"d0","mm":1100}`. Never infer the meaning of d0 on another model. The current expression must be a positive numeric mm or cm literal or zero. The requested range is 1 through 100000 mm.
+3. Review the baseline measurements, output directory and ordered save list from the target part through each dependent assembly to the drawing. Obtain authorization for that exact change. Any new preview invalidates the previous ticket. Tickets expire after two minutes.
 4. Call `apply_linked_change` once with `{"ticket":"<Ticket>"}`. Check the JSON success flag and all three receipts for verification, save and reopen. Keep the output directory from the preview. Only one apply can enter the editing phase per broker. Stop with Ctrl+C, inspect the output, then follow site cleanup. There is no automatic replacement of originals.
-5. For failure or lost contact, inspect Inventor and the private output. Never retry a write automatically. Individual saves can succeed before a later step fails. Discard incomplete outputs as a set. Use a fresh job for a new attempt.
+5. For failure or lost contact, inspect Inventor and the private output. Never retry a write automatically. Individual saves can succeed before a later step fails. Keep the incomplete directory isolated and follow the recovery procedure below.
 
 ## What verification covers
 
 The operator checks file contents and timestamps, resolves loaded documents against the copy set, rechecks baseline measurements and rejects dirty inputs. It checks [Update2](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Update2.htm) results in dependency order. A successful edit must change solid volume in the part and assembly and change an assembly projection. Feature and constraint health must be current. Every drawing view must report [UpToDate](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/DrawingView_UpToDate.htm) and [IsUpdateComplete](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/DrawingView_IsUpdateComplete.htm).
 
-It calls [Save2(false)](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Save2.htm) separately on the copied IPT, IAM and IDW. It closes the drawing, requires zero loaded documents and opens the drawing again. The reopened parameter, volumes, view extents, curve counts and sorted endpoint signatures must match the measured change. Endpoint coordinates and extents are rounded to 0.00001 cm on the sheet. Scalar comparisons allow 1e-7 times the larger of one and the first magnitude in the reported units.
+It calls [Save2(false)](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Save2.htm) separately on the copied IPT, each ancestor IAM from child to parent, then the IDW. It closes the drawing, requires zero loaded documents and opens the drawing again. The reopened parameter, volumes, view extents, curve counts and sorted endpoint signatures must match the measured change. Endpoint coordinates and extents are rounded to 0.00001 cm on the sheet. Scalar comparisons allow 1e-7 times the larger of one and the first magnitude in the reported units.
 
-A signature cannot certify every curve, annotation, tolerance, dimension, BOM or manufacturing requirement. A valid edit with unchanged volume or no visible assembly change is deliberately rejected. Use separate engineering checks before releasing any design. The [sanitized history](LIVE.md#share-observations) records operation timings and outcomes. Detailed geometry stays in the client response.
+The operator finds one top-level assembly from the reference graph. Every model file must belong to it. Ancestors are updated and saved once each, ordered by the size of their transitive reference sets. The structured [BOM](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/BOM_StructuredViewFirstLevelOnly.htm) must already be enabled at all levels for nested files. The check compares row paths, filenames, [item quantities](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/BOMRow_ItemQuantity.htm), multiplied quantities through the hierarchy and total quantity text. Merged rows, overridden quantities and structures that omit files are rejected. Flat models can omit structured BOM data. An empty Bom array means it was not checked.
+
+Drawing dimensions must be [attached](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/DrawingDimension_Attached.htm), visible in value and free of model-value overrides. For nested edits a linear dimension must track the old and new length. The operator compares sheet, index, dimension type and [model value](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/DrawingDimension_ModelValue.htm) after reopening. Linear values are in cm. Matching by index and value cannot prove feature identity. The check does not evaluate arbitrary display text, GD&T, parts-list layout or manufacturing correctness.
+
+A signature cannot certify every curve or annotation. A valid edit with unchanged volume or no visible assembly change is deliberately rejected. Use separate engineering checks before releasing any design. The [sanitized history](LIVE.md#share-observations) records operation timings and outcomes. Detailed geometry stays in the client response.
+
+## Recover an interrupted run
+
+Every new run starts with a local `.ie-pending` manifest of the source CAD filenames and SHA-256 digests. Only a successful reopen comparison and unchanged source set allow the operator to rename the marker to `.ie-verified`. This indicates successful validation at that time. It does not certify later changes. Treat missing or pending markers as unverified. Keep manifests private.
+
+Stop the old broker and check for open documents before starting another job. In a verified empty worker use the incomplete run directory as the last argument.
+
+```powershell
+dotnet artifacts/linked/Linked.dll --recover $ownedPid $incompleteRun
+```
+
+Recovery checks the source folder immediately above the run against its saved manifest. A mismatch or verified run blocks recovery. The operator makes a fresh sibling copy and leaves the failed one untouched. Obtain a new preview and authorization. No prior ticket is reused and no edit is automatically replayed. A partial set is never merged into the originals. This is application-level recovery, with no guarantee against disk failure or concurrent modification.
 
 ## Repeat the acceptance case
 
@@ -47,6 +63,10 @@ Use a verified empty private worker and a generated V12 reopen-control benchmark
 
 ```powershell
 python native/test_linked.py $ownedPid $fixtureSource $scratchDirectory
+# In a separate empty worker session
+python native/test_nested.py $ownedPid $fixtureSource $scratchDirectory
+# Offline rejection tests
+pwsh -File Tests/Test-Recovery.ps1
 ```
 
 The test creates a fresh five-view drawing from the supplied model, runs two SDK clients and checks invalid, stale and replayed tickets. It verifies source hashes, untouched part hashes, four-instance volume propagation, projected curve changes and independent COM readback. The worker must handle cleanup and licence release even after a failure.

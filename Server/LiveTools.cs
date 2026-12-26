@@ -29,11 +29,11 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> Apply(string ticket)=>Send(new("apply",Ticket:ticket));
 
     [McpServerTool(Name="preview_linked_change",Destructive=false)]
-    [Description("In a dedicated linked copy broker, open the private IDW/IAM/IPT set, measure a driving length and preview the exact save scope. Provide the IPT leaf name, parameter and positive whole mm. No source saves.")]
+    [Description("In a dedicated linked copy broker, open the private IDW/IAM/IPT set, measure a driving length and preview the bottom-up save order, structured BOM and drawing dimensions. Provide the IPT leaf name, parameter and positive whole mm. No source saves.")]
     public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
 
     [McpServerTool(Name="apply_linked_change",Destructive=true,Idempotent=false)]
-    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, check geometry and views, save, close and reopen. On any failure inspect the copies. Never retry automatically.")]
+    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available and drawing dimensions, save, close and reopen. On any failure inspect the copies. Never retry automatically.")]
     public Task<string> ApplyLinked(string ticket)=>Send(new("apply_linked",Ticket:ticket));
 
     [McpServerTool(Name="live_history",ReadOnly=true,OpenWorld=false)]
