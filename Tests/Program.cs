@@ -12,7 +12,7 @@ var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
 if (!File.Exists(server)) throw new FileNotFoundException(server);
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 using var sandbox = new TestStore();
-if(args.Length<=1 || offline) { AuditTests.Run(sandbox.Path); HostFreeTests.Run(sandbox.Path); }
+if(args.Length<=1 || offline) { AuditTests.Run(sandbox.Path); await HostFreeTests.Run(sandbox.Path); }
 var readback = args is [_, "--readback", _, _];
 var folder = args is [_, "--live",_,var home] ? home : args is [_, "--imported",var dest] ? dest : readback ? Path.GetFullPath(args[2]) : sandbox.Path;
 var timer = Stopwatch.StartNew();
@@ -210,6 +210,9 @@ if (args is [_, "--live",var phase,_])
         var body=JsonDocument.Parse(raw).RootElement;
         Require(body.GetProperty("ok").GetBoolean(),raw);
         var value=body.GetProperty("value");
+        var editId=preview.GetProperty("EditId").GetString();
+        Require(value.GetProperty("EditId").GetString()==editId && editId!=token &&
+            (await Live("live_status",new {})).GetProperty("lastEdit").GetProperty("EditId").GetString()==editId,"Edit not confirmed by ID");
         Require(value.GetProperty("reopened").GetBoolean() && value.GetProperty("verified").GetBoolean() &&
             value.GetProperty("saved").GetBoolean() && value.GetProperty("after").GetProperty("Mm").GetDouble()==1100,raw);
         Require(value.GetProperty("timings").GetProperty("reopenMs").GetInt64()>0,"Missing reopen time");

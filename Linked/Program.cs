@@ -66,7 +66,7 @@ string? Next()
     job=Create(true);
     return job.Root;
 }
-await LiveBroker.Run(pid,job.Root,false,r=>job.Execute(r),args[0]=="--batch"?Next:null,managed);
+await LiveBroker.Run(pid,job.Root,false,(r,begin)=>job.Execute(r,begin),args[0]=="--batch"?Next:null,managed);
 
 static string Manifest(IEnumerable<string> paths)
 {
@@ -81,7 +81,7 @@ static string Manifest(IEnumerable<string> paths)
 
 sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,bool warm,Action verify)
 {
-    sealed record Plan(LiveRequest Input,string Ticket,DateTime Expires,OutputAudit.Entry[] Signature,Reading Before);
+    sealed record Plan(LiveRequest Input,string Ticket,string EditId,DateTime Expires,OutputAudit.Entry[] Signature,Reading Before);
     Plan? pending;
     bool consumed,initialized=warm;
     public string Root=>root;
@@ -97,7 +97,7 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
     string[] Saves(LiveRequest request,Reading before)=>
         before.Assemblies.Prepend(request.File).Append(Path.GetFileName(Model(".idw"))).ToArray();
 
-    public object Execute(LiveRequest request)
+    public object Execute(LiveRequest request,Action<string> begin)
     {
         if(request.Operation=="inspect_project")
         {
@@ -115,12 +115,14 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
             if(plan.Expires<=DateTime.UtcNow) throw new Rejected("expired");
             if(!plan.Signature.SequenceEqual(Fingerprint())) throw new Rejected("stale");
             consumed=true;
+            begin(plan.EditId);
             var result=Run(plan.Input,plan);
             try
             {
                 var effects=OutputAudit.Compare(plan.Signature,Fingerprint(),Saves(plan.Input,plan.Before));
                 var response=JsonSerializer.SerializeToElement(result).EnumerateObject()
                     .ToDictionary(p=>p.Name,p=>p.Value);
+                response.Add("EditId",JsonSerializer.SerializeToElement(plan.EditId));
                 response.Add("fileEffects",JsonSerializer.SerializeToElement(effects));
                 OutputAudit.Write(root,effects);
                 verify();
@@ -138,8 +140,8 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
         var before=(Reading)Run(request,null);
         if(!signature.SequenceEqual(Fingerprint())) throw new Rejected("stale");
         if(Math.Abs(before.Mm-request.Mm)<1e-6) throw new Rejected("unchanged");
-        pending=new(request,Guid.NewGuid().ToString("N"),DateTime.UtcNow.AddMinutes(2),signature,before);
-        return new {startupMs,request.File,request.Parameter,before,afterMm=request.Mm,pending.Ticket,pending.Expires,
+        pending=new(request,Guid.NewGuid().ToString("N"),Guid.NewGuid().ToString("N"),DateTime.UtcNow.AddMinutes(2),signature,before);
+        return new {startupMs,request.File,request.Parameter,before,afterMm=request.Mm,pending.EditId,pending.Ticket,pending.Expires,
             output=root,saves=Saves(request,before)};
     }
 

@@ -41,7 +41,7 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> Preview(string file,string parameter,int mm)=>Send(new("preview",file,parameter,mm));
 
     [McpServerTool(Name="apply_parameter_change",Destructive=true,Idempotent=false)]
-    [Description("Only after user authorization of the exact preview. Consume ticket once, edit, update and verify in memory. Never retry a failed or uncertain write. Inspect in Inventor.")]
+    [Description("Only after user authorization of the exact preview. Consume ticket once, edit, update and verify in memory. Never retry a failed or uncertain write. After outcome_unknown match lastEdit in live_status to the EditId from your preview. Otherwise inspect in Inventor.")]
     public Task<string> Apply(string ticket)=>Send(new("apply",Ticket:ticket));
 
     [McpServerTool(Name="inspect_linked_project",ReadOnly=true)]
@@ -53,7 +53,7 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
 
     [McpServerTool(Name="apply_linked_change",Destructive=true,Idempotent=false)]
-    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available, drawing dimensions and layout regressions, save, close and reopen. Check fileEffects for verified CAD saves, backups and companion changes. Review companions separately. On outcome_unknown the edit can still be running. Poll live_status until lastEdit reports it. On any failure inspect the copies. Never retry automatically.")]
+    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available, drawing dimensions and layout regressions, save, close and reopen. Check fileEffects for verified CAD saves, backups and companion changes. Review companions separately. On outcome_unknown the edit can still be running. Poll live_status. Only a lastEdit with the EditId from your preview describes this edit. Otherwise it is unconfirmed. On any failure inspect the copies. Never retry automatically.")]
     public Task<string> ApplyLinked(string ticket)=>Send(new("apply_linked",Ticket:ticket));
 
     [McpServerTool(Name="live_history",ReadOnly=true,OpenWorld=false)]

@@ -3,8 +3,15 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+interface IAutodeskSession
+{
+    SortedSet<string> Tools { get; }
+    void CheckHost();
+    Task<JsonNode> Call(string name,object arguments);
+}
+
 // Only the operator's broker process starts the Autodesk adapter.
-sealed class AutodeskSession : IDisposable
+sealed class AutodeskSession : IAutodeskSession, IDisposable
 {
     const string Bin = @"C:\Program Files\Autodesk\Inventor 2027\Bin\";
     internal const string Build = "31.20.33400.0";
@@ -12,7 +19,7 @@ sealed class AutodeskSession : IDisposable
     readonly Process adapter;
     readonly StreamReader reader;
     int id;
-    internal SortedSet<string> Tools { get; } = new(StringComparer.Ordinal);
+    public SortedSet<string> Tools { get; } = new(StringComparer.Ordinal);
 
     public AutodeskSession(int pid)
     {
@@ -30,7 +37,7 @@ sealed class AutodeskSession : IDisposable
         reader = new StreamReader(adapter.StandardOutput.BaseStream, Encoding.Latin1, false);
     }
 
-    internal void CheckHost()
+    public void CheckHost()
     {
         if (host.HasExited || Process.GetProcessesByName("Inventor").Length != 1 ||
             !string.Equals(host.MainModule?.FileName, Bin+"Inventor.exe",StringComparison.OrdinalIgnoreCase) ||
