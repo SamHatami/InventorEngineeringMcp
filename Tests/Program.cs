@@ -358,6 +358,11 @@ foreach (var year in new[]{2026,2027})
     var consultationId=JsonSerializer.Deserialize<JsonElement>(await Call("consult_inventor",new {task="save document",year})).GetProperty("consultationId").GetString();
     var bad = await Call("review_csharp",new {year,source=sample,consultationId});
     var reviewId=bad.Split("reviewId=")[1].Split('\n')[0];
+    var history=JsonSerializer.Deserialize<JsonElement>(await Call("adoption_report",new {consultationId}));
+    var row=history.GetProperty("history").EnumerateArray().Single();
+    Require(row.GetProperty("reviewId").GetString()==reviewId && row.GetProperty("year").GetInt32()==year && row.GetProperty("bound").GetBoolean(),"Missing review history");
+    await Call("adoption_report",new {consultationId,year=year==2026?2027:2026},true);
+    await Call("adoption_report",new {consultationId=Guid.NewGuid().ToString("N")},true);
     for(int repeat=0;repeat<2;repeat++)await Call("record_review_outcome",new {reviewId,finding=1,outcome="accepted"});
     await Call("record_review_outcome",new {reviewId,finding=1,outcome="false_positive"},true);
     await Call("review_csharp",new {year,source=sample,consultationId="unknown"},true);

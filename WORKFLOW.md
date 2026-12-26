@@ -1,6 +1,6 @@
-# Working with the development build
+# Working with Inventor Engineering MCP
 
-The server runs locally. The MCP project is unreleased. Autodesk product years and build numbers below identify the test environment.
+The server runs locally. Autodesk product years and build numbers below identify the test environment.
 
 ## Adoption
 
@@ -8,7 +8,7 @@ The server runs locally. The MCP project is unreleased. Autodesk product years a
 2. Check inspect_api for exact runtime signatures. Use api_reference to check a type and member on a named year, for example `{"year":2027,"type":"SheetMetalComponentDefinition","member":"HasFlatPattern"}`. Use search_api_constraints to search across types, for example `{"year":2027,"query":"flat pattern"}`. Both return at most 20 entries per page. Increase offset to page. XML summaries and text matches are separate from [engineering policy](knowledge/api-practices.md). A missing match does not establish that a feature is unsupported.
 3. Pass the consultationId to review_csharp. Use the same year. Retain the reviewId and the order of the displayed diagnostics. An isolated snippet can lack bindings from the complete project.
 4. Only after a human has classified a finding, use record_review_outcome with reviewId, the one-based finding ordinal and one outcome. Use accepted for a confirmed problem, prevented for a confirmed mistake caught before use, false_positive when context explains it, or deferred when action is postponed. Retries are idempotent. Conflicting decisions are refused. For changed evidence, re-review and record the reason separately through the [contribution workflow](knowledge/contributing.md).
-5. Use adoption_report with an optional year. Consultations and reviews are call counts, linked counts reviews associated with a matching consultation, and bound counts reviews with no binding errors. A yearless consultation appears only in the all-years total. A linked call cannot prove that the agent followed the advice or that an edit happened later. No tool can count tasks that never contact this server.
+5. Use adoption_report with an optional year. Supply a consultationId to retrieve only its recorded review IDs, years and binding status. This can verify a local receipt without retaining code. Consultations and reviews are call counts, linked counts reviews associated with a matching consultation, and bound counts reviews with no binding errors. A yearless consultation appears only in the all-years total. A linked call cannot prove that the agent followed the advice or that an edit happened later. No tool can count tasks that never contact this server.
 
 The local SQLite usage tables retain random IDs, target year, call kind, parent consultation, binding success, rule IDs, ordinals and dispositions. They do not retain prompts, code, paths or user names. They persist under the current Windows user's evidence directory and do not enter contribution packets. Use an isolated INVENTOR_ENGINEERING_HOME for tests. The client can separately keep its own logs.
 

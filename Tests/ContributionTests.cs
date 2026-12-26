@@ -86,7 +86,7 @@ internal static class ContributionTests
 
     private static async Task VerifyHook(string server)
     {
-        foreach (var prompt in new[]{"Inventor Update2 privateMarker","Write a poem"})
+        foreach (var prompt in new[]{"Inventor Update2 privateMarker","Fix the tank drawing view","Write a poem","Fix tank CSS"})
         {
             using var process=Process.Start(new ProcessStartInfo("dotnet")
             {
@@ -102,6 +102,10 @@ internal static class ContributionTests
             {
                 var ctx=JsonSerializer.Deserialize<JsonElement>(text).GetProperty("hookSpecificOutput");
                 if (!ctx.GetProperty("additionalContext").GetString()!.Contains("T2")) throw new Exception(text);
+            }
+            else if (prompt.Contains("drawing"))
+            {
+                if (!text.Contains("consult_inventor")) throw new Exception("Missing drawing guidance");
             }
             else if (text.Length!=0) throw new Exception("Unrelated prompt received guidance");
         }

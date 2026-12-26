@@ -1,6 +1,6 @@
 # Validation
 
-This project is in development. The checks below describe the tested configurations and their limits. The [operating guide](WORKFLOW.md) explains how to repeat a review.
+The checks below describe the tested configurations and their limits. The [operating guide](WORKFLOW.md) explains how to repeat a review.
 
 ## Installed build
 

@@ -55,6 +55,23 @@ internal sealed partial class ContributionStore
         return JsonSerializer.Serialize(new {reviewId,finding,outcome});
     }
 
+    internal string ReviewHistory(string consultationId,int? year)
+    {
+        if(year is not (null or 2026 or 2027) || !Guid.TryParseExact(consultationId,"N",out _))
+            throw new ArgumentException("Expected a consultation ID and supported year");
+        using var db=Open();
+        using var cmd=db.CreateCommand();
+        cmd.Parameters.AddWithValue("$parent",consultationId);
+        cmd.Parameters.AddWithValue("$year",year??0);
+        cmd.CommandText="SELECT 1 FROM usage WHERE id=$parent AND kind='consult' AND ($year=0 OR year IN (0,$year))";
+        if(cmd.ExecuteScalar()==null) throw new ArgumentException("Unknown consultation or wrong year");
+        cmd.CommandText="SELECT id,year,bound FROM usage WHERE parent=$parent AND kind='review' AND ($year=0 OR year=$year) ORDER BY rowid";
+        using var reader=cmd.ExecuteReader();
+        var rows=new List<object>();
+        while(reader.Read()) rows.Add(new {reviewId=reader.GetString(0),year=reader.GetInt32(1),bound=reader.GetBoolean(2)});
+        return JsonSerializer.Serialize(new {consultationId,history=rows});
+    }
+
     internal string UsageSummary(int? year)
     {
         if(year is not (null or 2026 or 2027)) throw new ArgumentException("Unsupported year");
@@ -88,6 +105,7 @@ internal sealed class Adoption(ContributionStore store)
     public string Record(string reviewId,int finding,string outcome)=>store.Decide(reviewId,finding,outcome);
 
     [McpServerTool(Name="adoption_report",ReadOnly=true,OpenWorld=false)]
-    [Description("Local consultation and review counts, reviews linked to consultations, binding success and dispositions by rule. Optional target year.")]
-    public string Report(int? year=null)=>store.UsageSummary(year);
+    [Description("Local consultation and review counts, reviews linked to consultations, binding success and dispositions by rule. Optional target year. Supply consultationId for its local review ID history instead of totals.")]
+    public string Report(int? year=null,string? consultationId=null)=>
+        consultationId==null ? store.UsageSummary(year) : store.ReviewHistory(consultationId,year);
 }

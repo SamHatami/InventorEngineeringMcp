@@ -9,7 +9,7 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 internal sealed class LiveTools(ContributionStore store)
 {
-    internal static readonly string Pipe="IE04-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+    internal static readonly string Pipe="InventorEngineering-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
         Environment.GetEnvironmentVariable("INVENTOR_ENGINEERING_HOME")??Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))));
 
     [McpServerTool(Name="live_status",ReadOnly=true)]

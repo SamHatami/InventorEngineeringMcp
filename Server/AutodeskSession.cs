@@ -64,7 +64,7 @@ sealed class AutodeskSession : IDisposable
     public async Task Discover()
     {
         var hello=await Rpc("initialize",new {protocolVersion="2025-06-18",capabilities=new {},
-            clientInfo=new {name="InventorEngineering", version="development"}});
+            clientInfo=new {name="InventorEngineering", version=typeof(AutodeskSession).Assembly.GetName().Version!.ToString(3)}});
         if((string?)hello["serverInfo"]?["name"]!="autodesk-inventor" ||
             (string?)hello["serverInfo"]?["version"]!=Build || (string?)hello["protocolVersion"]!="2025-06-18")
             throw new InvalidOperationException("Unsupported Autodesk server");
