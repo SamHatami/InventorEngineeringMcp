@@ -1,0 +1,21 @@
+Inventor Engineering MCP for Windows x64
+
+This server runs locally. No URL, port or API key is required.
+Extract the whole ZIP to a permanent folder before starting.
+Install the Windows x64 .NET Runtime 10 if needed.
+https://dotnet.microsoft.com/en-us/download/dotnet/10.0
+
+CODEX WITH CLI AND POWERSHELL 7.5+
+Double-click Setup-Codex.cmd. Restart Codex, review the Inventor hook
+under /hooks and ask in a new chat "Run inventor_versions".
+Keep this folder in place.
+
+MANUAL SETUP FOR A LOCAL MCP CLIENT
+Choose Local or stdio. Name it inventor-engineering.
+For Command, browse to artifacts\server\InventorEngineeringMcp.exe
+in this folder. Leave arguments empty. Restart your client.
+If you only have a URL field, this client cannot connect directly.
+
+Inventor 2026 or 2027 must be installed for that year's API tools.
+It can stay closed for code reviews. Live CAD work requires a licensed
+session and the optional broker. See RELEASE.md for details.

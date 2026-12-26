@@ -1,12 +1,35 @@
 # Inventor Engineering MCP
 
-[Why use and contribute to this MCP?](WHY.md) · [Validation results](ACCEPTANCE.md)
+**Local Windows MCP server.** Select **stdio** in your client. The client launches the server when needed. There is no HTTP address.
 
-[Install, upgrade and verify the private release](RELEASE.md) · [Distribution terms](LICENSE.md)
+1. Install the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+2. [Download the Windows Setup ZIP](https://github.com/SamHatami/InventorEngineeringMcp/releases/download/v1.0.0/InventorEngineeringMcp-1.0.0-Windows-Setup.zip) and extract it to a permanent folder.
+3. **Codex** users with the CLI and PowerShell 7.5+ can double-click `Setup-Codex.cmd`. For **manual setup**, select `artifacts\server\InventorEngineeringMcp.exe` as the command and leave arguments empty.
+4. Restart your client and ask it to run `inventor_versions`. Inventor can stay closed for code review.
+
+[Requirements, setup and JSON example](RELEASE.md) · [Why use the MCP?](WHY.md) · [Validation](ACCEPTANCE.md) · [Terms](LICENSE.md)
+
+## What it does
 
 This project provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. The 27 offline tools require no network, document access or Inventor licence. Eight additional tools support an [operator-run Inventor broker and evidence exchange](LIVE.md), including [managed private startup, read-only project inspection, drawing layout checks, file change reports, persistent batch sessions, shared subassemblies and multi-state model changes, structured and parts-only BOM checks including merged leaf parts, drawing dimensions and recovery on private copies](LINKED.md).
 
-## Install on Windows
+### Automatic consultation
+
+The installer requires PowerShell 7.5 or later. It adds user instructions, installs the [skill](.agents/skills/inventor-engineering/SKILL.md) under `~/.agents/skills` and adds a UserPromptSubmit command to Codex. Review and trust that command in [Codex /hooks](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks), then start a fresh session. Try “Review Inventor Document.Save2 for 2027” and check for a consult_inventor call before review.
+
+The hook starts a local process for each prompt. It recognizes Inventor keywords and file extensions and injects reviewed guidance without storing the prompt. Short follow-ups can miss this filter. Server instructions ask clients to consult first and check the contribution procedure at completion. Clients choose whether to follow instructions. inspect_api and review_csharp also include guidance directly.
+
+Rerun `Setup-Codex.cmd` after changing the skill or hook. It saves changed originals under `$CODEX_HOME/inventor-backups` (default `~/.codex/inventor-backups`). Run `./Install-Codex.ps1 -Remove` to remove the managed instructions, hook and skill. Registration and the local inbox remain.
+
+## Already cloned the repository?
+
+Give your coding agent this one-time instruction in the clone.
+
+> Install Inventor Engineering MCP for my Windows user. Check the existing registration first. If it already works, keep it. Otherwise build and publish from this checkout in Release using the commands below, run the acceptance client, then run Setup-Codex.ps1. Verify the registration and available Inventor years. Leave hook approval to me. Do not start Inventor.
+
+Keep the checkout at the registered path. The registration is per user, so you can use the same installation from several add-in repositories.
+
+## Build from source
 
 Use a .NET 10 capable SDK, .NET 10 runtime and PowerShell 7. API inspection and snippet analysis use each requested year's Autodesk.Inventor.Interop.dll from the standard Program Files installation. Inventor can be closed.
 
@@ -21,26 +44,7 @@ dotnet Tests/bin/Release/net10.0-windows/Tests.dll artifacts/server/InventorEngi
 
 The acceptance client starts a fresh server, negotiates MCP, enumerates and calls the tools, checks negative cases and times 31 warm calls for each benchmark. Full acceptance requires at least one supported interop assembly. Use a machine with both versions to cover both. Each client owns its server process.
 
-For Codex, register the published DLL once
-
-```powershell
-$server = (Resolve-Path artifacts/server/InventorEngineeringMcp.dll).Path
-codex mcp add inventor-engineering -- dotnet $server
-codex mcp get inventor-engineering
-./Install-Codex.ps1
-```
-
-### Automatic consultation
-
-The installer requires PowerShell 7.5 or later. It adds user instructions, installs the [skill](.agents/skills/inventor-engineering/SKILL.md) under `~/.agents/skills` and adds a UserPromptSubmit command to Codex. Review and trust that command in [Codex /hooks](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks), then start a fresh session. Try “Review Inventor Document.Save2 for 2027” and check for a consult_inventor call before review.
-
-The hook starts a local process for each prompt. It recognizes Inventor keywords and file extensions and injects reviewed guidance without storing the prompt. Short follow-ups can miss this filter. Server instructions ask clients to consult first and check the contribution procedure at completion. Clients choose whether to follow instructions. inspect_api and review_csharp also include guidance directly.
-
-Rerun the installer after changing the skill or hook. It saves changed originals under `$CODEX_HOME/inventor-backups` (default `~/.codex/inventor-backups`). Run `./Install-Codex.ps1 -Remove` to remove the managed instructions, hook and skill. Registration and the local inbox remain.
-
-For another stdio client configure command `dotnet` with that absolute DLL path as its only argument. Start a fresh client session. Ask it to inspect Document.Update2 for 2026 and search for T2. The optional [skill](.agents/skills/inventor-engineering/SKILL.md) describes the workflow. Keep the existing Autodesk integration separate.
-
-To refresh a local installation, close clients using this checkout, update the repository, rebuild and rerun acceptance. The registration remains valid at the same path. Remove with `codex mcp remove inventor-engineering`. If tools are missing, confirm the absolute DLL path and run acceptance from the same user account. If inspection fails, check inventor_versions and the selected Autodesk installation.
+Run `./Setup-Codex.ps1` to register the published build. See [upgrade and recovery](RELEASE.md#upgrade-and-recovery) when changing paths.
 
 ### Fresh agent acceptance
 
