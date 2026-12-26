@@ -29,7 +29,7 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> Apply(string ticket)=>Send(new("apply",Ticket:ticket));
 
     [McpServerTool(Name="inspect_linked_project",ReadOnly=true)]
-    [Description("Inspect a trusted private copy before preview. Check reference closure and report assembly, drawing and health counts without saving. No edit permission or ticket is granted.")]
+    [Description("Inspect a trusted private copy before preview. Check reference closure and report assembly, drawing and health counts plus per-sheet view bounds and dimension text warnings without saving. No edit permission or ticket is granted.")]
     public Task<string> Project()=>Send(new("inspect_project"));
 
     [McpServerTool(Name="preview_linked_change",Destructive=false)]
@@ -37,7 +37,7 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
 
     [McpServerTool(Name="apply_linked_change",Destructive=true,Idempotent=false)]
-    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available and drawing dimensions, save, close and reopen. On any failure inspect the copies. Never retry automatically.")]
+    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available, drawing dimensions and layout regressions, save, close and reopen. On any failure inspect the copies. Never retry automatically.")]
     public Task<string> ApplyLinked(string ticket)=>Send(new("apply_linked",Ticket:ticket));
 
     [McpServerTool(Name="live_history",ReadOnly=true,OpenWorld=false)]

@@ -76,6 +76,47 @@ if (args is [_, "--live",var phase,_])
         await Live("apply_linked_change",new {ticket="no-ticket"},"invalid_ticket");
         return;
     }
+    if(phase is "edge" or "hidden")
+    {
+        var plan=await Live("preview_linked_change",phase=="edge"
+            ? new {file="SUP-LEGS.ipt",parameter="d0",mm=1100}
+            : new {file="NOZ-N1.ipt",parameter="d4",mm=225});
+        var key=plan.GetProperty("Ticket").GetString();
+        await Live("apply_linked_change",new {ticket=key},"inspect_before_retry");
+        await Live("apply_linked_change",new {ticket=key},"invalid_ticket");
+        return;
+    }
+    if(phase is "horizontal" or "vertical")
+    {
+        var scope=await Live("inspect_linked_project",new {});
+        Console.WriteLine(scope.GetRawText());
+        var start=phase=="horizontal"?233:258;
+        var target=new {file="NOZ-N1.ipt",parameter="d1",mm=start+5};
+        var plan=await Live("preview_linked_change",target);
+        var before=plan.GetProperty("before");
+        var copy=Environment.GetEnvironmentVariable("IE_TEST_PRIVATE_COPY")!;
+        Require(plan.GetProperty("output").GetString()==copy &&
+            plan.GetProperty("saves").EnumerateArray().Select(x=>x.GetString()).SequenceEqual(
+                new[]{target.file,Path.GetFileName(Directory.GetFiles(copy,"*.iam").Single()),Path.GetFileName(Directory.GetFiles(copy,"*.idw").Single())}),
+            "Wrong vessel save list");
+        Require(Math.Abs(before.GetProperty("Mm").GetDouble()-start)<1e-6 &&
+            before.GetProperty("Layout").GetRawText()==scope.GetProperty("layout").GetRawText(),"Unexpected vessel baseline");
+        var vesselTicket=plan.GetProperty("Ticket").GetString();
+        var result=await Live("apply_linked_change",new {ticket=vesselTicket});
+        var after=result.GetProperty("after");
+        Require(result.GetProperty("verified").GetBoolean() && result.GetProperty("reopened").GetBoolean() &&
+            Math.Abs(after.GetProperty("Mm").GetDouble()-target.mm)<1e-6 &&
+            after.GetProperty("Bom").GetArrayLength()==scope.GetProperty("parts").GetInt32() &&
+            after.GetProperty("Bom").GetRawText()==before.GetProperty("Bom").GetRawText() &&
+            after.GetProperty("Dimensions").GetArrayLength()==scope.GetProperty("dimensions").GetInt32(),"Wrong vessel result");
+        var changed=before.GetProperty("Views").EnumerateArray().Zip(after.GetProperty("Views").EnumerateArray())
+            .Count(p=>p.First.GetProperty("Endpoints").GetString()!=p.Second.GetProperty("Endpoints").GetString());
+        Require(changed>0,"No projected geometry changed");
+        Console.WriteLine(JsonSerializer.Serialize(new {changed,layout=after.GetProperty("Layout"),
+            volume=after.GetProperty("AssemblyCm3"),part=after.GetProperty("PartCm3")}));
+        await Live("apply_linked_change",new {ticket=vesselTicket},"invalid_ticket");
+        return;
+    }
     var warm=phase=="warm";
     if(warm) phase="multi";
     if(phase is "branch" or "linked" or "nested" or "fault" or "multi" or "merged" or "interrupt")

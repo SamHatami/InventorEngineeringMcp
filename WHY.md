@@ -1,0 +1,41 @@
+# Why use Inventor Engineering MCP for add-ins?
+
+An AI assistant can suggest code that compiles and still saves the wrong files. Inventor Engineering MCP gives the assistant a way to check the installed API, show the source behind a recommendation and test supported changes on disposable copies. Your team can keep the evidence and challenge it later.
+
+## A two-line demonstration
+
+Ask your assistant to review this method for your Inventor year. This intentionally risky example needs no live Inventor session.
+
+```csharp
+using Inventor;
+class ExportJob {
+    public void Save(Document document) {
+        document.Update2(true);
+        document.Save2();
+    }
+}
+```
+
+On interop 31.20.33400.0 the snippet compiled with zero errors. The reviewer found two issues.
+
+- **T2**. The update result is ignored. If [Update2](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Update2.htm) returns false, the method still saves. Stop and diagnose the failure first.
+- **F2**. Calling [Save2](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Save2.htm) without specifying scope can save dirty dependent documents. Decide who owns those changes. Even Save2(false) can save someone else's edits in the current document.
+
+## How much should I trust an answer?
+
+| Question | Evidence to ask for |
+|---|---|
+| Can my add-in call this method? | Exact signature and installed interop version from inspect_api. Build the actual solution with its dependencies. |
+| Why use it this way? | Rule ID, Autodesk source and any relevant [native observation](knowledge/native-evidence.md). Distinguish documented behavior from team policy. |
+| Will it work on our assemblies? | A disposable example on the target build. Compare expected values, affected files, drawings and reopened results. Exercise the add-in's own events, undo and failure paths. |
+| Is the result ready to release? | Review by the responsible engineer and the project's acceptance tests. The built-in C# checker covers two specific patterns and cannot certify a whole add-in. |
+
+The ordinary server works offline. An authorized operator controls [live sessions](LINKED.md). Client hooks can miss prompts. Check that the assistant actually consulted the MCP, and keep confidential data out of prompts and logs.
+
+## Why contribute?
+
+A failed experiment can prevent a colleague repeating it. For example, on two vessel models a length changed and the update succeeded, yet measured volume stayed unchanged. A different length changed both the part and assembly volume. Recording the test gave us a way to distinguish a changed parameter from the intended engineering result.
+
+Search for similar evidence first. Record the build, smallest reproducible case, expected and actual outcomes and how you checked them. Confirm or challenge an existing claim when appropriate. Keep models, customer details and raw logs private. Keep the receipt.
+
+**The inbox is local to the Windows user.** Teammates do not automatically receive a submission. Share a sanitized reproducer through your team's review process. An independent reviewer can reproduce it and propose a sourced Git change. Rebuild and restart clients to distribute reviewed guidance. See the [contribution procedure](knowledge/contributing.md) and [release evidence](ACCEPTANCE.md).

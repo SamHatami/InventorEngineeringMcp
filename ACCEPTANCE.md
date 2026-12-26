@@ -1,3 +1,34 @@
+# v1.1.0 · 2026-12-26
+
+[One-page guide](output/pdf/Inventor-Engineering-MCP.pdf) · [Add-in example](WHY.md) · [Sanitized results](evidence/2027-2-v11.json) · [Operator procedure and limits](LINKED.md)
+
+Tested on Windows with Inventor Professional 2027.2 build 31.20.33400.0. The Release client exercised all 25 engineering MCP tools over stdio. The two-line [save example](WHY.md) compiled without errors and triggered T2 and F2. These checks cover two patterns. A clean result cannot establish correctness of an add-in.
+
+## What changed on disk?
+
+On disposable copies of two generated Tank projects we increased a nozzle length by 5 mm. An independent Inventor COM check verified the reopened drawings and models. For each project only the edited IPT, its IAM and the IDW changed among the CAD files. All 48 original files retained their SHA-256 hashes.
+
+| Fixture | Length (mm) | Assembly volume (cm³) | Changed views | Dimensions at open → after sheet activation | Full session |
+|---|---|---|---|---|---|
+| Horizontal, 19 placements | 233 → 238 | 397057.199 → 397057.608 | 5 of 16 | 0 → 25 | 41.64 s |
+| Vertical, 34 placements | 258 → 263 | 368467.637 → 368468.046 | 5 of 20 | 0 → 33 | 55.94 s |
+
+Both drawings had seven sheets. Reading immediately on reopen would have missed every dimension. The broker now visits pending sheets and restores the active sheet. After verification neither case had a stale view, detached or overridden dimension, layout warning or dirty document. The assembly volume change matched the nozzle change within 0.001 cm³. These are individual session times including startup.
+
+## What failed as intended?
+
+- During development, one parameter changed without changing measured volume. Another changed volume but left projected endpoints unchanged. An earlier check accepted a view size change alone. We excluded that trial and tightened the check. The final hidden-change control refused the save.
+- Growing a part near the sheet edge pushed a view outside the sheet. The edge and hidden-change controls both preserved CAD hashes and refused reuse of the approval.
+- A deliberately damaged drawing produced off-sheet text and view warnings. Independent measurement confirmed a 4.44 mm text-box overlap. That fixture exposed only nine dimensions. It tests detection, not preservation. Bounding boxes cannot establish legibility or clearance from title blocks and leaders.
+
+The installed Tank add-in also wrote a .tank recovery file in the private output on assembly save. The hash checks cover CAD files only. Neither the sidecar nor a complete Tank add-in workflow was certified.
+
+## Regression and recovery
+
+All 13 stages passed, including fixture preparation, shared branches, merged rows, multiple model states, nested and flat assemblies and the standard broker. The interrupt stage deliberately terminated the verified private Inventor host after the part save. Its expected exit code was 1. Both the explicit PID and separate managed recovery checks passed. The nested case also injected a save exception and confirmed isolation of the partial copy. Across the two projects, three controls, 13 stages and separate recovery, 18 hosts exited normally and one was deliberately stopped.
+
+Local provisional receipts for reproduction are `C-1a5ae548ed164ccab3a43477067b67ac` (volume), `C-d59185081f3e445f834eee278ad5c752` (overlap) and `C-55a1035f2a704dfda6048805ea5d33a1` (sheet activation). These identify unreviewed local observations. They are not shared rules.
+
 # v1.0.0 · 2026-12-26
 
 [Live results](evidence/2027-2-v10.json) on Windows with Inventor Professional 2027.2 build 31.20.33400.0. The installed Release build passed all 25 SDK tool checks including the new inspection command, history exchange and recovery rejection tests. The C# reviewer reported zero compilation errors and zero findings for DocumentSet.cs and ManagedHost.cs.

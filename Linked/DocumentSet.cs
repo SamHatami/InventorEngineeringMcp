@@ -6,16 +6,17 @@ using System.Text.RegularExpressions;
 using Path=System.IO.Path;
 
 record Projection(int Curves,string Endpoints,double WidthCm,double HeightCm,bool Assembly);
+record LayoutIssue(int Sheet,string Kind,int Index,int Other,double DepthMm);
 record Annotation(int Sheet,int Index,int Type,double ModelValue,bool Linear);
 record LineItem(string Key,string File,int Quantity,int Extended,string Total,bool Merged,int RowQuantity);
 record StateReading(string Name,double VolumeCm3,int TargetCount,LineItem[] Structured,LineItem[] PartsOnly);
 record Reading(double Mm,double PartCm3,double AssemblyCm3,Projection[] Views,
-    string[] Assemblies,LineItem[] Bom,Annotation[] Dimensions,StateReading[]? States=null)
+    string[] Assemblies,LineItem[] Bom,Annotation[] Dimensions,LayoutIssue[] Layout,StateReading[]? States=null)
 {
     internal static bool Near(double a,double b)=>Math.Abs(a-b)<=1e-7*Math.Max(1,Math.Abs(a));
     internal bool Same(Reading b)=>Near(Mm,b.Mm) && Near(PartCm3,b.PartCm3) &&
         Near(AssemblyCm3,b.AssemblyCm3) && Views.SequenceEqual(b.Views) &&
-        Assemblies.SequenceEqual(b.Assemblies) && Bom.SequenceEqual(b.Bom) && Dimensions.SequenceEqual(b.Dimensions);
+        Assemblies.SequenceEqual(b.Assemblies) && Bom.SequenceEqual(b.Bom) && Dimensions.SequenceEqual(b.Dimensions) && Layout.SequenceEqual(b.Layout);
 }
 
 sealed class DocumentSet(int pid,string[] files,string target,string drawing,string parameter,bool fault,bool pause)
@@ -158,6 +159,12 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             Check(Reading.Near(length.ModelValue,value/(literal.Groups[2].Value=="mm"?10:1)));
             Stage="parameter health";
             Check(length.HealthStatus==HealthStatusEnum.kUpToDateHealth);
+            Stage="initial view readiness";
+            if(sheet.RequiresUpdate && sheet.Sheets.Count>1 &&
+                sheet.Sheets.Cast<Sheet>().All(s=>s.Status is DrawingSheetStatusBits.kUnknownOutOfDateDrawingSheet
+                    or DrawingSheetStatusBits.kUpToDateDrawingSheet))
+                VisitSheets(false);
+            WaitForViews();
             Stage="check clean state";
             CheckCurrent(true);
             return body();
@@ -197,8 +204,8 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
     {
         Stage="structured BOM";
         var bom=model.ComponentDefinition.BOM;
-        if(!nested && !multiple && (!bom.StructuredViewEnabled || bom.StructuredViewFirstLevelOnly)) return [];
-        Check(bom.StructuredViewEnabled && !bom.StructuredViewFirstLevelOnly);
+        if(!nested && !multiple && !bom.StructuredViewEnabled) return [];
+        Check(bom.StructuredViewEnabled && ((!nested && !multiple) || !bom.StructuredViewFirstLevelOnly));
         Check(!partsOnly || bom.PartsOnlyViewEnabled);
         var kind=partsOnly ? BOMViewTypeEnum.kPartsOnlyBOMViewType : BOMViewTypeEnum.kStructuredBOMViewType;
         var view=bom.BOMViews.Cast<BOMView>().Single(v=>v.ViewType==kind);
@@ -273,6 +280,53 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         if(state==null) Check(files.Where(f=>!SamePath(f,drawing) && !SamePath(f,model.FullFileName))
             .All(f=>result.Any(row=>SamePath(row.File,Path.GetFileName(f)))));
         return result.OrderBy(x=>x.Key,StringComparer.Ordinal).ThenBy(x=>x.File,StringComparer.Ordinal).ToArray();
+    }
+
+    // Axis-aligned sheet-space bounds in cm. Report penetration in mm, not a visual verdict.
+    LayoutIssue[] Layout()
+    {
+        Stage="sheet layout";
+        List<LayoutIssue> issues=[];
+        int page=0;
+        foreach(Sheet s in sheet.Sheets)
+        {
+            page++;
+            double width=s.Width,height=s.Height;
+            void Report(string kind,int index,int other,double cm)
+            {
+                Check(double.IsFinite(cm));
+                if(cm>0.001) issues.Add(new(page,kind,index,other,Math.Round(cm*10,2)));
+            }
+            void Bounds(string kind,int index,double l,double b,double r,double t)
+            {
+                Check(l<=r && b<=t && width>0 && height>0);
+                Report(kind,index,0,Math.Max(Math.Max(-l,-b),Math.Max(r-width,t-height)));
+            }
+            int v=0;
+            foreach(DrawingView view in s.DrawingViews)
+            {
+                double left=view.Left,top=view.Top;
+                Bounds("viewOutside",++v,left,top-view.Height,left+view.Width,top);
+            }
+            List<(double L,double B,double R,double T)> boxes=[];
+            foreach(DrawingDimension dim in s.DrawingDimensions)
+            {
+                var box=dim.Text.RangeBox;
+                var min=box.MinPoint;
+                var max=box.MaxPoint;
+                double l=min.X,b=min.Y,r=max.X,t=max.Y;
+                int index=boxes.Count+1;
+                Bounds("textOutside",index,l,b,r,t);
+                for(int i=0;i<boxes.Count;i++)
+                {
+                    var q=boxes[i];
+                    Report("textOverlap",i+1,index,Math.Min(Math.Min(q.R,r)-Math.Max(q.L,l),
+                        Math.Min(q.T,t)-Math.Max(q.B,b)));
+                }
+                boxes.Add((l,b,r,t));
+            }
+        }
+        return issues.ToArray();
     }
 
     Annotation[] ReadDimensions()
@@ -403,6 +457,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             var assemblies=docs.Where(d=>d.DocumentType==DocumentTypeEnum.kAssemblyDocumentObject && !IsMember(d))
                 .Select(d=>(AssemblyDocument)d).ToArray();
             var root=assemblies.Single(a=>a.AllReferencedDocuments.Count==files.Length-2);
+            if(!sheet.DrawingSettings.DeferUpdates && sheet.Sheets.Count>1 && sheet.RequiresUpdate) VisitSheets(false);
             var sheets=sheet.Sheets.Cast<Sheet>().ToArray();
             var views=sheets.SelectMany(s=>s.DrawingViews.Cast<DrawingView>()).ToArray();
             var dimensions=sheets.SelectMany(s=>s.DrawingDimensions.Cast<DrawingDimension>()).ToArray();
@@ -413,7 +468,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
                 occurrences=occurrences.Count,leafOccurrences=occurrences.AllLeafOccurrences.Count,
                 sheets=sheets.Length,views=views.Length,dimensions=dimensions.Length,
                 detached=dimensions.Count(d=>!d.Attached),overridden=dimensions.Count(d=>d.ModelValueOverridden),
-                deferred=sheet.DrawingSettings.DeferUpdates,
+                layout=Layout(),deferred=sheet.DrawingSettings.DeferUpdates,
                 staleViews=views.Count(v=>!v.IsUpdateComplete || !v.UpToDate),
                 dirty=docs.Count(d=>d.Dirty),requiresUpdate=docs.Count(d=>d.RequiresUpdate)
             };
@@ -467,13 +522,13 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             foreach(var ancestor in chain) Check(ancestor.Update2(false));
             RefreshMembers();
             Stage="drawing update";
-            Check(sheet.Update2(false));
+            UpdateDrawing();
             updateMs=Lap();
             var after=Measure();
             Stage="geometry comparison";
             Check(Reading.Near(after.Mm,mm) && !Reading.Near(current.PartCm3,after.PartCm3) &&
                 !Reading.Near(current.AssemblyCm3,after.AssemblyCm3));
-            if(nested && !multiple)
+            if(!multiple && current.Bom.Length>0)
             {
                 Stage="shared occurrence volume";
                 var occurrences=current.Bom.Where(r=>SamePath(r.File,Path.GetFileName(target))).Sum(r=>r.Extended);
@@ -483,7 +538,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             Stage="drawing comparison";
             Check(current.Views.Length==after.Views.Length &&
                 current.Views.Zip(after.Views).Any(pair=>pair.First.Assembly && pair.Second.Assembly &&
-                    pair.First!=pair.Second));
+                    pair.First.Endpoints!=pair.Second.Endpoints));
             Stage="BOM invariance";
             Check(current.Bom.SequenceEqual(after.Bom));
             Stage="dimension propagation";
@@ -494,6 +549,10 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             if(nested || current.Dimensions.Any(d=>d.Linear && Reading.Near(d.ModelValue*10,current.Mm)))
                 Check(pairs.Any(p=>p.First.Linear && Reading.Near(p.First.ModelValue*10,current.Mm) &&
                     Reading.Near(p.Second.ModelValue*10,mm)));
+            Stage="layout regression";
+            Check(after.Layout.All(issue=>current.Layout.Any(old=>old.Sheet==issue.Sheet &&
+                old.Kind==issue.Kind && old.Index==issue.Index && old.Other==issue.Other &&
+                old.DepthMm>=issue.DepthMm)));
             Stage="save scope";
             Check(docs.All(d=>!d.Dirty || SamePath(d.FullFileName,target) ||
                 chain.Any(a=>SamePath(d.FullFileName,a.FullFileName)) || SamePath(d.FullFileName,drawing)));
@@ -524,7 +583,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             }
             RefreshMembers();
             Stage="save drawing";
-            Check(sheet.Update2(false));
+            UpdateDrawing();
             WaitForViews();
             Exclusive();
             sheet.Save2(false);
@@ -536,10 +595,36 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         var reopened=Audit(Open(Measure));
         CompareStates(baseline,reopened);
         Stage="reopen comparison";
+        if(!changed.Same(reopened))
+            Stage+=$" views={changed.Views.SequenceEqual(reopened.Views)} dimensions={changed.Dimensions.Length}/{reopened.Dimensions.Length} annotations={changed.Dimensions.SequenceEqual(reopened.Dimensions)} layout={changed.Layout.SequenceEqual(reopened.Layout)}";
         Check(changed.Same(reopened));
         return new {verified=true,saved=true,reopened=true,output=Path.GetDirectoryName(drawing),
             timings=new {stateCheckMs,preflightMs,updateMs,comparisonMs,saveAndCloseMs,reopenMs=Lap()},
             before=baseline,after=reopened};
+    }
+
+    void VisitSheets(bool update)
+    {
+        var active=sheet.ActiveSheet;
+        try
+        {
+            foreach(Sheet page in sheet.Sheets)
+            {
+                page.Activate();
+                if(update) page.Update();
+            }
+        }
+        finally { active.Activate(); }
+    }
+
+    void UpdateDrawing()
+    {
+        Check(sheet.Update2(false));
+        if(sheet.Sheets.Count>1)
+        {
+            VisitSheets(true);
+            Check(sheet.Update2(false));
+        }
     }
 
     DrawingView[] WaitForViews()
@@ -548,9 +633,10 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         Check(views.Length>0);
         for(int i=0;i<150;i++)
         {
-            if(views.All(v=>v.IsUpdateComplete && v.UpToDate)) return views;
+            if(views.All(v=>v.IsUpdateComplete && v.UpToDate) && !sheet.RequiresUpdate) return views;
             Thread.Sleep(100);
         }
+        Stage+=$" pending={sheet.RequiresUpdate} status="+string.Join(",",sheet.Sheets.Cast<Sheet>().Select(s=>(int)s.Status));
         throw new TimeoutException();
     }
 
@@ -573,7 +659,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         var results=views.Select(View).ToArray();
         Check(results.Any(v=>v.Assembly));
         return new(length.ModelValue*10,a,b,results,
-            chain.Select(x=>Path.GetFileName(x.FullFileName)).ToArray(),ReadBom(),ReadDimensions());
+            chain.Select(x=>Path.GetFileName(x.FullFileName)).ToArray(),ReadBom(),ReadDimensions(),Layout());
     }
 
     Projection View(DrawingView view)
