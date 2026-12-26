@@ -1,0 +1,164 @@
+{
+  "build": "31.20.33400.0",
+  "suite": [
+    {
+      "case": "interrupt",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 37.61
+    },
+    {
+      "case": "interrupt",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 1,
+      "expectedLoss": true,
+      "seconds": 44.64
+    },
+    {
+      "case": "resume",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 44.65
+    },
+    {
+      "case": "branch",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 29.46
+    },
+    {
+      "case": "branch",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 37.02
+    },
+    {
+      "case": "merged",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 33.9
+    },
+    {
+      "case": "merged",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 47.62
+    },
+    {
+      "case": "multi",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 35.06
+    },
+    {
+      "case": "multi",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 48.25
+    },
+    {
+      "case": "nested",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 27.64
+    },
+    {
+      "case": "nested",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 43.47
+    },
+    {
+      "case": "flat",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 37.08
+    },
+    {
+      "case": "standard",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 38.45
+    }
+  ],
+  "paired": [
+    {
+      "case": "multi",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.62
+    },
+    {
+      "case": "multi",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.33
+    },
+    {
+      "case": "multi",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.06
+    },
+    {
+      "case": "batch",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 70.47
+    }
+  ],
+  "startupMs": [
+    4865,
+    4888,
+    4767,
+    4809,
+    0,
+    0
+  ],
+  "batchJobMs": [
+    20443,
+    14569,
+    14448
+  ],
+  "applyMs": [
+    6945,
+    6802,
+    6823,
+    6893,
+    6788,
+    6759
+  ]
+}

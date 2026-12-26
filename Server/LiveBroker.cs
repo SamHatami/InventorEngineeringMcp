@@ -12,7 +12,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
     Plan? pending;
     bool uncertain;
 
-    public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,object>? linked=null)
+    public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,object>? linked=null,Func<string?>? next=null)
     {
         var root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         if(!Directory.Exists(root) || root.StartsWith(@"\\") || Path.GetPathRoot(root)==root)
@@ -27,8 +27,32 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
         Console.Error.WriteLine($"Ready for PID {pid}, {session.Tools.Count} tools, edits {writes}");
         using var done=new CancellationTokenSource();
         Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;done.Cancel();};
-        if(Console.IsInputRedirected)
-            _=Task.Run(()=>{if(Console.ReadLine()=="stop") done.Cancel();});
+        var gate=new SemaphoreSlim(1,1);
+        if(Console.IsInputRedirected || next!=null)
+            _=Task.Run(async ()=>
+            {
+                try
+                {
+                    while(!done.IsCancellationRequested)
+                    {
+                        var command=Console.ReadLine();
+                        if(command is null or "stop") break;
+                        if(command!="next" || next==null) continue;
+                        if(!await gate.WaitAsync(0)) { Console.Error.WriteLine("Busy"); continue; }
+                        try
+                        {
+                            session.CheckHost();
+                            var path=next();
+                            if(path==null) { Console.Error.WriteLine("Not verified"); continue; }
+                            broker=new LiveBroker(session,path,false,pid,linked);
+                            Console.Error.WriteLine($"Private copies in {path}");
+                        }
+                        finally { gate.Release(); }
+                    }
+                }
+                catch(Exception) { Console.Error.WriteLine("Session advance refused"); }
+                finally { done.Cancel(); }
+            });
         while(!done.IsCancellationRequested)
         {
             try { await pipe.WaitForConnectionAsync(done.Token); } catch(OperationCanceledException) { break; }
@@ -43,7 +67,10 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
                 string result;
                 try
                 {
-                    var value=await broker.Execute(request);
+                    await gate.WaitAsync();
+                    object value;
+                    try { value=await broker.Execute(request); }
+                    finally { gate.Release(); }
                     result=JsonSerializer.Serialize(new {ok=true,build=AutodeskSession.Build,value});
                 }
                 catch(Rejected e) { result=Error(broker.uncertain?"inspect_before_retry":e.Message); }

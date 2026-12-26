@@ -40,8 +40,16 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         if(!valid) throw new InvalidDataException();
     }
 
+    void Exclusive()
+    {
+        var hosts=System.Diagnostics.Process.GetProcessesByName("Inventor");
+        try { Check(hosts.Length==1 && hosts[0].Id==pid && !hosts[0].HasExited); }
+        finally { foreach(var host in hosts) host.Dispose(); }
+    }
+
     void Attach()
     {
+        Exclusive();
         var id=Type.GetTypeFromProgID("Inventor.Application",true)!.GUID;
         GetActiveObject(ref id,IntPtr.Zero,out var value);
         app=(Application)value;
@@ -410,6 +418,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             Check(part.IsModifiable && chain.All(a=>a.IsModifiable) && sheet.IsModifiable);
             preflightMs=Lap();
             Stage="edit";
+            Exclusive();
             length.Expression=$"{mm} mm";
             Stage="part update";
             Check(part.Update2(false));
@@ -423,6 +432,13 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             Stage="geometry comparison";
             Check(Reading.Near(after.Mm,mm) && !Reading.Near(current.PartCm3,after.PartCm3) &&
                 !Reading.Near(current.AssemblyCm3,after.AssemblyCm3));
+            if(nested && !multiple)
+            {
+                Stage="shared occurrence volume";
+                var occurrences=current.Bom.Where(r=>SamePath(r.File,Path.GetFileName(target))).Sum(r=>r.Extended);
+                Check(occurrences>0 && Reading.Near(after.AssemblyCm3,
+                    current.AssemblyCm3+occurrences*(after.PartCm3-current.PartCm3)));
+            }
             Stage="drawing comparison";
             Check(current.Views.Length==after.Views.Length &&
                 current.Views.Zip(after.Views).Any(pair=>pair.First.Assembly && pair.Second.Assembly &&
@@ -443,6 +459,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             ValidateFiles(app.Documents.Cast<Document>().ToArray());
             comparisonMs=Lap();
             Stage="save part";
+            Exclusive();
             part.Save2(false);
             if(pause)
             {
@@ -461,12 +478,14 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
             foreach(var ancestor in chain)
             {
                 Check(ancestor.Update2(false));
+                Exclusive();
                 ancestor.Save2(false);
             }
             RefreshMembers();
             Stage="save drawing";
             Check(sheet.Update2(false));
             WaitForViews();
+            Exclusive();
             sheet.Save2(false);
             Stage="saved state";
             CheckCurrent(true);

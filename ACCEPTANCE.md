@@ -1,3 +1,29 @@
+# v0.9.0 · 2026-12-26
+
+The installed Release build passed the 24-tool SDK suite, evidence exchange and recovery rejection tests. Interop review of DocumentSet.cs returned zero compilation errors and zero findings. [Sanitized results](evidence/2027-2-v09.json) cover Windows and Inventor Professional 2027.2 build 31.20.33400.0.
+
+## Session reuse
+
+Three independent 1030 to 1100 mm changes on fresh copies of the same prepared two-state assembly took **124.01 s across three fresh hosts and 70.47 s in one batch**. This saved 53.54 s (43.2%) in one matched comparison. The fresh runs came first. Cache state and workstation load can affect the result. See the [operator procedure](LINKED.md).
+
+| Measurement | Fresh hosts | One batch |
+|---|---|---|
+| Launch through exit checks | 41.62 + 41.33 + 41.06 s | 70.47 s |
+| Model initialization by job | 4865, 4888, 4767 ms | 4809, 0, 0 ms |
+| Broker Apply by job | 6945, 6802, 6823 ms | 6893, 6788, 6759 ms |
+
+The runner includes an eight-second readiness wait per host, private copying, SDK client startup, two previews with a stale-ticket rejection, edit through verified reopen, replay rejection, independent COM readback and shutdown. It excludes queue time, source fixture preparation and pauses between trials. Batch jobs took 20.443, 14.569 and 14.448 s inside the session, including per-job checks. The first includes operator startup and contention tests. Apply latency stayed similar. Savings came mostly from avoiding repeated session startup and shutdown.
+
+A competing linked operator exited with code 3 without creating another copy. An early next command was rejected. Three independent outputs passed with unchanged inputs and prior outputs. Adding a disposable IPT to the test input stopped advancement before a fourth copy. The lock coordinates linked operators only. Third-party processes can still start Inventor. All four benchmark hosts exited normally.
+
+## Shared subassembly and recovery
+
+All 13 regression stages passed. Twelve hosts exited with code zero. The intentional loss after the copied part save exited with code one and recovery passed in a fresh host. Managed failure, separate and merged two-state BOMs, flat assembly and standard broker passed. No Inventor Application Error 1000 events were found for the test window.
+
+The new fixture [places](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/ComponentOccurrences_Add.htm) a shared assembly directly under the parent and inside a carrier. Two structured paths contributed four legs each. The save plan contained one part, the shared assembly, the carrier, the parent and one drawing. Reopened part volume rose from 4109.447949 to 4338.815629 cm³. Assembly volume rose from 716150.164267 to 717985.105704 cm³, matching eight times the part delta within tolerance. Independent COM confirmed the final volumes, five updated views and the 1100 mm dimension. This test covers additive, count-based parts and single-state child assemblies.
+
+Local provisional receipts are C-1a399974672b4614b7731be464f53af3 and C-753bada9d8be46f38554fae6547a3b04.
+
 # v0.8.0 · 2026-12-26
 
 The installed Release build passed the 24-tool SDK suite, exchange and recovery rejection tests. The Inventor C# reviewer reported zero compilation errors and zero findings for DocumentSet.cs. The live [regression and performance results](evidence/2027-2-v08.json) cover Windows and Inventor Professional 2027.2 build 31.20.33400.0.

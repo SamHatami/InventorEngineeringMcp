@@ -5,7 +5,7 @@ import os,hashlib,time,sys,shutil,tempfile
 import win32com.client,win32process
 mode=sys.argv[4] if len(sys.argv)==5 else 'nested'
 stage=os.environ.get('IE_REGRESSION_STAGE','standalone')
-if mode not in ('nested','multi','merged','interrupt','resume') or len(sys.argv) not in (4,5) or not __debug__:
+if mode not in ('nested','multi','merged','branch','batch','interrupt','resume') or len(sys.argv) not in (4,5) or not __debug__:
     raise RuntimeError("Expected owned PID, fixture source and scratch folder")
 pid=str(int(sys.argv[1]))
 a=win32com.client.GetActiveObject('Inventor.Application')
@@ -40,9 +40,20 @@ def prepare():
             assert sub.Update2(False)
             sub.Save2(False)
         finally:sub.Close(True)
+    if mode=='branch':
+        carrier=win32com.client.Dispatch(a.Documents.Add(12291,'',True))
+        try:
+            carrier.ComponentDefinition.Occurrences.Add(str(child),a.TransientGeometry.CreateMatrix()).Grounded=True
+            assert carrier.Update2(False)
+            carrier.SaveAs(str(folder/'Carrier.iam'),False)
+        finally:carrier.Close(True)
     asm=win32com.client.Dispatch(a.Documents.Add(12291,'',True))
     instance=asm.ComponentDefinition.Occurrences.Add(str(child),a.TransientGeometry.CreateMatrix())
     instance.Grounded=True
+    if mode=='branch':
+        offset=a.TransientGeometry.CreateMatrix()
+        offset.SetTranslation(a.TransientGeometry.CreateVector(300,0,0))
+        asm.ComponentDefinition.Occurrences.Add(str(folder/'Carrier.iam'),offset).Grounded=True
     if mode in ('multi','merged'):
         shift=a.TransientGeometry.CreateMatrix()
         shift.SetTranslation(a.TransientGeometry.CreateVector(300,0,0))
@@ -115,6 +126,42 @@ if a.Documents.Count:
 assert not a.Documents.Count
 
 original=hashes(folder)
+def check_output(out):
+    assert (out/'.ie-verified').exists() and not (out/'.ie-pending').exists()
+    assert all(hashes(out)[k]==v for k,v in original.items() if k.endswith('.ipt') and k!='SUP-LEGS.ipt')
+    d=win32com.client.Dispatch(a.Documents.Open(str(out/'Tank.idw'),True))
+    try:
+        assert all(Path(x.FullFileName).parent==out for x in d.AllReferencedDocuments)
+        p=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('SUP-LEGS.ipt'))
+        asm=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('Parent.iam'))
+        assert abs(p.ComponentDefinition.Parameters.Item('d0').Value-110)<1e-6
+        assert abs(asm.ComponentDefinition.MassProperties.Volume-(2 if mode in ('multi','merged','batch','branch') else 1)*358992.552852)<.01
+        assert all(v.UpToDate and v.IsUpdateComplete for v in d.ActiveSheet.DrawingViews)
+        dim=d.ActiveSheet.DrawingDimensions.Item(1)
+        assert dim.Attached and not dim.ModelValueOverridden and abs(dim.ModelValue-110)<1e-6
+        bom=next(v for v in asm.ComponentDefinition.BOM.BOMViews if v.ViewType==62466)
+        if mode=='branch':
+            assert bom.BOMRows.Count==2
+            assert sorted(r.ChildRows.Count for r in bom.BOMRows)==[1,6]
+        rows=next(r.ChildRows for r in bom.BOMRows if r.ChildRows.Count>=5)
+        assert rows.Count==(5 if mode=='merged' else 6)
+        leg=next(r for r in rows if any(r.ComponentDefinitions.Item(i).Document.FullFileName.endswith('SUP-LEGS.ipt') for i in range(1,r.ComponentDefinitions.Count+1)))
+        assert leg.ItemQuantity==(5 if mode=='merged' else 4)
+        assert bool(leg.Merged)==(mode=='merged')
+        if mode in ('multi','merged','batch'):
+            assert bom.BOMRows.Item(1).ItemQuantity==2
+            parts=next(v for v in asm.ComponentDefinition.BOM.BOMViews if v.ViewType==62467)
+            assert next(r for r in parts.BOMRows if any(r.ComponentDefinitions.Item(i).Document.FullFileName.endswith('SUP-LEGS.ipt') for i in range(1,r.ComponentDefinitions.Count+1))).ItemQuantity==(10 if mode=='merged' else 8)
+        print('Independent dimension and BOM',dim.ModelValue,leg.ItemQuantity)
+        assert d.ActiveSheet.DrawingViews.Count==5
+        assert abs(d.ActiveSheet.DrawingViews.Item(5).Width-5.50)<1e-5
+        assert abs(p.ComponentDefinition.MassProperties.Volume-4338.815629)<.001
+        assert not any(doc.RequiresUpdate for doc in a.Documents)
+        print('COM',p.ComponentDefinition.MassProperties.Volume,asm.ComponentDefinition.MassProperties.Volume)
+    finally:d.Close(True)
+    assert not a.Documents.Count
+    print('PASS independent COM and unchanged sources')
+
 def run(mode,location,phase):
     proc=sp.Popen(['dotnet',server.parent/'Linked.dll',mode,pid,location],stdin=sp.PIPE,stderr=sp.PIPE,text=True)
     try:
@@ -135,7 +182,47 @@ def run(mode,location,phase):
     assert proc.returncode==0 and (phase=='interrupt' or a.Documents.Count==0)
     return out
 
-if mode in ('multi','merged'):
+if mode=='batch':
+    cmd=['dotnet',server.parent/'Linked.dll','--batch',pid,folder]
+    proc=sp.Popen(cmd,stdin=sp.PIPE,stderr=sp.PIPE,text=True)
+    def advance():
+        proc.stdin.write('next\n')
+        proc.stdin.flush()
+        return proc.stderr.readline().strip()
+    prior={}
+    try:
+        for i in range(3):
+            start=time.monotonic()
+            line=advance() if i else proc.stderr.readline().strip()
+            assert line.startswith('Private copies in '),line
+            out=Path(line.removeprefix('Private copies in '))
+            assert out.parent==folder and out not in prior
+            if not i:
+                assert proc.stderr.readline().startswith('Ready')
+                assert advance()=='Not verified'
+                contender=sp.run(cmd,input='stop\n',capture_output=True,text=True,timeout=12)
+                assert contender.returncode==3 and 'Linked worker busy' in contender.stderr
+                assert list(folder.glob('run-*'))==[out]
+                print('Confirmed competing broker and premature advance rejected')
+            os.environ['IE_TEST_PRIVATE_COPY']=str(out)
+            sp.run(['dotnet',tests,server,'--live','warm' if i else 'multi',home],check=True,timeout=140)
+            assert not a.Documents.Count
+            check_output(out)
+            assert not a.Documents.Count and original==hashes(folder)
+            assert all(hashes(path)==snapshot for path,snapshot in prior.items())
+            prior[out]=hashes(out)
+            print('Batch job ms',round(1000*(time.monotonic()-start)))
+        extra=folder/'extra.ipt'
+        with extra.open('xb') as f:f.write(b'test')
+        try:assert advance()=='Session advance refused'
+        finally:extra.unlink()
+        assert len(list(folder.glob('run-*')))==3
+        assert proc.wait(20)==0
+        print('Confirmed batch stopped on source drift')
+    finally:
+        if proc.poll() is None:proc.communicate('stop\n',timeout=40)
+        assert hashes(folder)==original
+elif mode in ('multi','merged','branch'):
     out=run('--copy-and-save',folder,mode)
 else:
     if mode=='resume':
@@ -153,34 +240,4 @@ else:
     time.sleep(2)
     out=run('--recover',failed,'nested')
     assert failed!=out and hashes(failed)==snapshot
-assert (out/'.ie-verified').exists() and not (out/'.ie-pending').exists()
-assert all(hashes(out)[k]==v for k,v in original.items() if k.endswith('.ipt') and k!='SUP-LEGS.ipt')
-d=win32com.client.Dispatch(a.Documents.Open(str(out/'Tank.idw'),True))
-try:
-    assert all(Path(x.FullFileName).parent==out for x in d.AllReferencedDocuments)
-    p=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('SUP-LEGS.ipt'))
-    asm=next(win32com.client.Dispatch(x) for x in d.AllReferencedDocuments if x.FullFileName.endswith('Parent.iam'))
-    assert abs(p.ComponentDefinition.Parameters.Item('d0').Value-110)<1e-6
-    assert abs(asm.ComponentDefinition.MassProperties.Volume-(2 if mode in ('multi','merged') else 1)*358992.552852)<.01
-    assert all(v.UpToDate and v.IsUpdateComplete for v in d.ActiveSheet.DrawingViews)
-    dim=d.ActiveSheet.DrawingDimensions.Item(1)
-    assert dim.Attached and not dim.ModelValueOverridden and abs(dim.ModelValue-110)<1e-6
-    bom=next(v for v in asm.ComponentDefinition.BOM.BOMViews if v.ViewType==62466)
-    rows=bom.BOMRows.Item(1).ChildRows
-    assert rows.Count==(5 if mode=='merged' else 6)
-    leg=next(r for r in rows if any(r.ComponentDefinitions.Item(i).Document.FullFileName.endswith('SUP-LEGS.ipt') for i in range(1,r.ComponentDefinitions.Count+1)))
-    assert leg.ItemQuantity==(5 if mode=='merged' else 4)
-    assert bool(leg.Merged)==(mode=='merged')
-    if mode in ('multi','merged'):
-        assert bom.BOMRows.Item(1).ItemQuantity==2
-        parts=next(v for v in asm.ComponentDefinition.BOM.BOMViews if v.ViewType==62467)
-        assert next(r for r in parts.BOMRows if any(r.ComponentDefinitions.Item(i).Document.FullFileName.endswith('SUP-LEGS.ipt') for i in range(1,r.ComponentDefinitions.Count+1))).ItemQuantity==(10 if mode=='merged' else 8)
-    print('Independent dimension and BOM',dim.ModelValue,leg.ItemQuantity)
-    assert d.ActiveSheet.DrawingViews.Count==5
-    assert abs(d.ActiveSheet.DrawingViews.Item(5).Width-5.50)<1e-5
-    assert abs(p.ComponentDefinition.MassProperties.Volume-4338.815629)<.001
-    assert not any(doc.RequiresUpdate for doc in a.Documents)
-    print('COM',p.ComponentDefinition.MassProperties.Volume,asm.ComponentDefinition.MassProperties.Volume)
-finally:d.Close(True)
-assert not a.Documents.Count
-print('PASS independent COM and unchanged sources')
+if mode!="batch":check_output(out)

@@ -2,9 +2,16 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 // Separate operator process. The stdio server has no interop reference.
-if(args is not ["--copy-and-save" or "--recover" or "--test-fail-after-part" or "--test-pause-after-part",var host,var directory]
+if(args is not ["--batch" or "--copy-and-save" or "--recover" or "--test-fail-after-part" or "--test-pause-after-part",var host,var directory]
     || !int.TryParse(host,out var pid))
     throw new ArgumentException("Expected --copy-and-save PID dedicated-local-folder or --recover PID incomplete-run");
+using var slot=new Mutex(false,@"Global\InventorEngineering.Linked",out bool acquired);
+if(!acquired)
+{
+    Console.Error.WriteLine("Linked worker busy");
+    Environment.ExitCode=3;
+    return;
+}
 var supplied=new DirectoryInfo(directory);
 bool recover=args[0]=="--recover";
 var source=recover ? supplied.Parent??throw new ArgumentException("Expected a run directory") : supplied;
@@ -28,19 +35,33 @@ if(recover && (!Regex.IsMatch(supplied.Name,@"\Arun-[a-f0-9]{32}\z") ||
    !File.Exists(previous) || File.GetAttributes(previous).HasFlag(FileAttributes.ReparsePoint) ||
    File.ReadAllText(previous)!=baseline))
     throw new InvalidDataException("Recovery requires an incomplete run and unchanged source set");
-var root=source.CreateSubdirectory("run-"+Guid.NewGuid().ToString("N")).FullName;
-var marker=Path.Combine(root,".ie-pending");
-File.WriteAllText(marker,baseline);
-var files=inputs.Select(x=>x.CopyTo(Path.Combine(root,x.Name),false).FullName).ToArray();
-if(Manifest(files)!=baseline) throw new InvalidDataException("Copy mismatch");
-var job=new LinkedJob(pid,root,files,args[0]=="--test-fail-after-part",args[0]=="--test-pause-after-part",()=>
+LinkedJob Create(bool warm)
 {
-    if(Manifest(Inputs().Select(f=>f.FullName))!=baseline || File.ReadAllText(marker)!=baseline)
-        throw new InvalidDataException("Source changed during run");
-    File.Move(marker,Path.Combine(root,".ie-verified"));
-});
-Console.Error.WriteLine($"Private copies in {root}");
-await LiveBroker.Run(pid,root,false,job.Execute);
+    for(var dir=source;dir!=null;dir=dir.Parent)
+        if(dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new InvalidDataException("Linked path");
+    if(File.Exists(Path.Combine(source.FullName,".ie-pending")) ||
+        Manifest(Inputs().Select(f=>f.FullName))!=baseline) throw new InvalidDataException("Changed source");
+    var root=source.CreateSubdirectory("run-"+Guid.NewGuid().ToString("N")).FullName;
+    var marker=Path.Combine(root,".ie-pending");
+    File.WriteAllText(marker,baseline);
+    var files=inputs.Select(x=>x.CopyTo(Path.Combine(root,x.Name),false).FullName).ToArray();
+    if(Manifest(files)!=baseline) throw new InvalidDataException("Copy mismatch");
+    return new LinkedJob(pid,root,files,args[0]=="--test-fail-after-part",args[0]=="--test-pause-after-part",warm,()=>
+    {
+        if(Manifest(Inputs().Select(f=>f.FullName))!=baseline || File.ReadAllText(marker)!=baseline)
+            throw new InvalidDataException("Source changed during run");
+        File.Move(marker,Path.Combine(root,".ie-verified"));
+    });
+}
+var job=Create(false);
+Console.Error.WriteLine($"Private copies in {job.Root}");
+string? Next()
+{
+    if(!job.Verified) return null;
+    job=Create(true);
+    return job.Root;
+}
+await LiveBroker.Run(pid,job.Root,false,r=>job.Execute(r),args[0]=="--batch"?Next:null);
 
 static string Manifest(IEnumerable<string> paths)
 {
@@ -53,11 +74,13 @@ static string Manifest(IEnumerable<string> paths)
     return System.Text.Json.JsonSerializer.Serialize(entries);
 }
 
-sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,Action verify)
+sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,bool warm,Action verify)
 {
     sealed record Plan(LiveRequest Input,string Ticket,DateTime Expires,string Signature,Reading Before);
     Plan? pending;
-    bool consumed,initialized;
+    bool consumed,initialized=warm;
+    public string Root=>root;
+    public bool Verified {get; private set;}
     long startupMs;
 
     string Fingerprint()
@@ -82,7 +105,7 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
             if(plan.Signature!=Fingerprint()) throw new Rejected("stale");
             consumed=true;
             var result=Run(plan.Input,plan);
-            try { verify(); }
+            try { verify(); Verified=true; }
             catch(Exception) { throw new Rejected("inspect_before_retry"); }
             return result;
         }
