@@ -49,6 +49,8 @@ def inspect(app,out,report,edit=None):
         assert report['occurrences']==a.ComponentDefinition.Occurrences.Count
         assert report['leafOccurrences']==a.ComponentDefinition.Occurrences.AllLeafOccurrences.Count
         assert report['sheets']==d.Sheets.Count
+        assert [(p['number'],p['views'],p['dimensions']) for p in report['sheetDetails']]==[
+            (i+1,s.DrawingViews.Count,s.DrawingDimensions.Count) for i,s in enumerate(d.Sheets)]
         assert report['views']==sum(sh.DrawingViews.Count for sh in d.Sheets)>0
         assert report['dimensions']==sum(sh.DrawingDimensions.Count for sh in d.Sheets)
         assert report['detached']==sum(not dim.Attached for sh in d.Sheets for dim in sh.DrawingDimensions)
@@ -182,6 +184,11 @@ if sys.argv[2:]==['--layout-control']:
     run(source/'M9-HX-201','control')
     run(source/'benchmark','edge')
     run(source/'M9-HX-201','hidden')
+    sys.exit(0)
+
+if sys.argv[2:]==['--inventory']:
+    run(source/'M9-HX-201','horizontal')
+    run(source/'M9-PX-101','vertical')
     sys.exit(0)
 
 if sys.argv[2:]==['--vessels']:

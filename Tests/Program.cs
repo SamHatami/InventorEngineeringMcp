@@ -350,6 +350,11 @@ foreach (var (dx,state) in new[]{(40,"overlap"),(50,"touching"),(52,"separate")}
 }
 Require((await Call("performance_evidence",new {query="linked"})).Contains("124010"),"Missing benchmark");
 await Call("performance_evidence",new {query=""},true);
+var sheetSample=new {sheets=1,dimensions=1,views=1,detached=0,overridden=0,staleViews=0,deferred=false,layout=Array.Empty<object>(),
+    sheetDetails=new[]{new {number=1,views=1,dimensions=1,detached=0,overridden=0,stale=0,invalidReferences=0}}};
+var inspection=JsonSerializer.Serialize(sheetSample);
+Require((await Call("compare_drawings",new {inspection,dimensions=new[]{2},views=new[]{1}})).Contains("expected 2 found 1"),"Missing count warning");
+await Call("compare_drawings",new {inspection,dimensions=new[]{-1},views=new[]{1}},true);
 var timing = await Call("compare_timings",new {operation="apply + save",baselineMs=new[]{19,20,21},candidateMs=new[]{10,8,12}});
 var stats = JsonDocument.Parse(timing).RootElement;
 Require(stats.GetProperty("medianReductionPercent").GetDouble()==50 && stats.GetProperty("speedup").GetDouble()==2,timing);

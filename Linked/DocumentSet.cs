@@ -467,6 +467,15 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
                 assemblies=assemblies.Length,parts=files.Length-assemblies.Length-1,
                 occurrences=occurrences.Count,leafOccurrences=occurrences.AllLeafOccurrences.Count,
                 sheets=sheets.Length,views=views.Length,dimensions=dimensions.Length,
+                sheetDetails=sheets.Select((s,i)=>new {
+                    number=i+1,views=s.DrawingViews.Count,dimensions=s.DrawingDimensions.Count,
+                    detached=s.DrawingDimensions.Cast<DrawingDimension>().Count(d=>!d.Attached),
+                    overridden=s.DrawingDimensions.Cast<DrawingDimension>().Count(d=>d.ModelValueOverridden),
+                    stale=s.DrawingViews.Cast<DrawingView>().Count(v=>!v.IsUpdateComplete || !v.UpToDate),
+                    invalidReferences=s.DrawingViews.Cast<DrawingView>().Count(v=>
+                        v.ReferencedDocumentDescriptor is not { } r || r.ReferenceMissing ||
+                        r.ReferenceDisabled || r.ReferenceSuppressed || r.ReferenceInternalNameDifferent)
+                }).ToArray(),
                 detached=dimensions.Count(d=>!d.Attached),overridden=dimensions.Count(d=>d.ModelValueOverridden),
                 layout=Layout(),deferred=sheet.DrawingSettings.DeferUpdates,
                 staleViews=views.Count(v=>!v.IsUpdateComplete || !v.UpToDate),
