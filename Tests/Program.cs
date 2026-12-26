@@ -355,6 +355,19 @@ await Call("compare_timings",new {operation="invalid",baselineMs=Array.Empty<int
 if (available.Count == 0) throw new Exception("No installed interop. Full acceptance requires Inventor.");
 Require(client.ServerInstructions?.Contains("consult_inventor") == true,"Missing startup procedure");
 await ContributionTests.Run(Call,Require,server,sandbox.Path);
+var local=JsonDocument.Parse(await Call("report_finding",new {api="Document.Close",version="2027",title="Transfer fixture",expected="closed",observed="closed",reproduction="New disposable part"})).RootElement;
+var packet=await Call("package_contribution",new {id=local.GetProperty("id").GetString()});
+await Call("package_contribution",new {id="invalid"},true);
+await Call("import_contribution",new {packet="{}"},true);
+Require((await Call("import_contribution",new {packet})).Contains("\"duplicate\":true"),"Retry not deduplicated");
+await using(var peer=await McpClient.CreateAsync(new StdioClientTransport(new(){
+    Command="dotnet",Arguments=[server],Name="Independent inbox",
+    EnvironmentVariables=new Dictionary<string,string?>{["INVENTOR_ENGINEERING_HOME"]=Path.Combine(folder,"peer")}
+})))
+{
+    var received=await peer.CallToolAsync("import_contribution",new Dictionary<string,object?>{{"packet",packet}});
+    Require(received.IsError!=true && received.Content.OfType<TextContentBlock>().Single().Text.Contains("\"duplicate\":false"),"Independent import failed");
+}
 Require(tools.All(t=>exercised.Contains(t.Name)),"Tool missing a client test");
 Console.WriteLine("Acceptance passed");
 async Task Measure(string tool,object input)
