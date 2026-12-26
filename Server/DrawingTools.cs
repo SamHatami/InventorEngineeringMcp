@@ -20,6 +20,7 @@ internal sealed class DrawingTools
             throw new ArgumentException("Invalid sheet expectations");
         using var doc=JsonDocument.Parse(inspection);
         var report=doc.RootElement;
+        ProfileTools.CheckKeys(report);
         var pages=report.GetProperty("sheetDetails");
         int n=pages.GetArrayLength();
         if(n is <1 or >1000 || n!=Count(report,"sheets")) throw new ArgumentException("Invalid sheet inventory");
@@ -40,7 +41,7 @@ internal sealed class DrawingTools
                 if(d!=dimensions[i]) issues.Add($"{key} dimensions expected {dimensions[i]} found {d}");
                 if(v!=views[i]) issues.Add($"{key} views expected {views[i]} found {v}");
             }
-            foreach(string field in new[]{"detached","overridden","stale","invalidReferences"})
+            foreach(string field in new[]{"detached","overridden","stale","invalidReferences","hidden","invalidValues"})
                 if(Count(p,field)>0) issues.Add($"{key} {field} {Count(p,field)}");
         }
         if(totalViews!=Count(report,"views") || totalDims!=Count(report,"dimensions") ||

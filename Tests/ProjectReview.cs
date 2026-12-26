@@ -37,5 +37,6 @@ static class ProjectReview
         var errors=compilation.GetDiagnostics().Where(e=>e.Severity==DiagnosticSeverity.Error).ToArray();
         Console.WriteLine($"Files {files.Length} findings {count} errors {errors.Length}");
         foreach(var e in errors.GroupBy(e=>e.Id).Take(12)) Console.WriteLine($"{e.Count()} {e.First()}");
+        if(errors.Length>0) throw new InvalidDataException("Incomplete project binding");
     }
 }

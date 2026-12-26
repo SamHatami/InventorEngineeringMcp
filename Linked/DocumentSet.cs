@@ -80,7 +80,11 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
 
     void Unload(Document? opened)
     {
-        if(opened!=null) opened.Close(true);
+        if(opened!=null)
+        {
+            Check(Known(opened.FullFileName));
+            opened.Close(true);
+        }
         if(app.Documents.Count>0)
         {
             Check(app.Documents.Cast<Document>().All(d=>Known(d.FullFileName)));
@@ -471,6 +475,8 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
                     number=i+1,views=s.DrawingViews.Count,dimensions=s.DrawingDimensions.Count,
                     detached=s.DrawingDimensions.Cast<DrawingDimension>().Count(d=>!d.Attached),
                     overridden=s.DrawingDimensions.Cast<DrawingDimension>().Count(d=>d.ModelValueOverridden),
+                    hidden=s.DrawingDimensions.Cast<DrawingDimension>().Count(d=>d.HideValue),
+                    invalidValues=s.DrawingDimensions.Cast<DrawingDimension>().Count(d=>d.Attached && !double.IsFinite(d.ModelValue)),
                     stale=s.DrawingViews.Cast<DrawingView>().Count(v=>!v.IsUpdateComplete || !v.UpToDate),
                     invalidReferences=s.DrawingViews.Cast<DrawingView>().Count(v=>
                         v.ReferencedDocumentDescriptor is not { } r || r.ReferenceMissing ||

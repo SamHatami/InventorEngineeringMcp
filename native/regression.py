@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('source', type=Path)
 parser.add_argument('scratch', type=Path)
 parser.add_argument('--include-host-loss', action='store_true')
-parser.add_argument('--case',choices=('branch','merged','multi','nested','flat','standard','lifecycle'))
+parser.add_argument('--case',choices=('branch','merged','multi','nested','flat','standard','lifecycle','close-timeout'))
 parser.add_argument('--paired-batch',action='store_true')
 parser.add_argument('--benchmark-repeats',type=int,choices=range(1,11))
 args = parser.parse_args()
@@ -88,11 +88,13 @@ def run(case, scratch, stage="verify"):
         assert app.SoftwareVersion.DisplayVersion=='2027.2' and not app.Documents.Count
         time.sleep(8)
         print("Private host ready",proc.pid,flush=True)
-        script={'lifecycle':'test_lifecycle.py','standard':'test_broker.py','flat':'test_linked.py'}.get(case,'test_nested.py')
+        window=int(app.MainFrameHWND)
+        script={'close-timeout':'test_lifecycle.py','lifecycle':'test_lifecycle.py','standard':'test_broker.py','flat':'test_linked.py'}.get(case,'test_nested.py')
         argv=[sys.executable,'-X','utf8','-u',native/script,str(proc.pid)]
-        if case not in ('standard','lifecycle'):
+        if case not in ('standard','lifecycle','close-timeout'):
             argv.append(args.source.resolve())
         argv.append(scratch)
+        if case=='close-timeout':argv.append('--hold-close')
         if script=='test_nested.py':
             argv.append(case)
         print('Running',case,stage,proc.pid,flush=True)
@@ -100,7 +102,33 @@ def run(case, scratch, stage="verify"):
         deliberate = case=='interrupt' and stage=='verify'
         if deliberate:
             check_loss(proc,app,scratch,client)
-        assert client.wait(220)==0
+        if case in ('lifecycle','close-timeout'):
+            checkpoint=scratch/'owned-close.json'
+            deadline=time.monotonic()+180
+            seen=None
+            while client.poll() is None and time.monotonic()<deadline:
+                if checkpoint.exists():
+                    if seen is None:seen=time.monotonic()
+                    if time.monotonic()-seen>(6 if case=='close-timeout' else 35):break
+                else:seen=None
+                time.sleep(.2)
+        try:assert client.wait(0 if case in ('lifecycle','close-timeout') else 220)==0
+        except sp.TimeoutExpired:
+            client.kill()
+            client.wait(10)
+            if case not in ('lifecycle','close-timeout') or not checkpoint.is_file():raise
+            # The owned client attests to exactly our test IPT and new unsaved assembly
+            # immediately before Close. A blocked modal call cannot answer COM queries.
+            part=scratch/'trial.ipt'
+            assert json.loads(checkpoint.read_text())==[proc.pid,client.pid,window,str(part),hashlib.sha256(part.read_bytes()).hexdigest()]
+            assert proc.poll() is None and win32process.GetWindowThreadProcessId(window)[1]==proc.pid
+            proc.kill()
+            assert proc.wait(20)!=0
+            print('Recovered owned private close timeout',flush=True)
+            if case!='close-timeout':raise
+            ok=True
+            return
+        assert case!='close-timeout','Expected a deliberately blocked close'
         if case!='interrupt' and stage=='verify':
             assert not app.Documents.Count
         ok=True
@@ -121,7 +149,7 @@ def run(case, scratch, stage="verify"):
             gc.collect()
             proc.wait(90)
         idle()
-        expected_loss = case=='interrupt' and stage=='verify'
+        expected_loss = (case=='interrupt' and stage=='verify') or case=='close-timeout'
         ok=ok and (proc.returncode!=0 if expected_loss else proc.returncode==0)
         results.append(dict(case=case,stage=stage,passed=ok,exitCode=proc.returncode,
                             expectedLoss=expected_loss,seconds=round(time.monotonic()-started,2)))
@@ -135,10 +163,11 @@ def hashes(folder):
             if p.is_file() and p.suffix.lower() in ('.ipt','.iam','.idw')}
 
 baseline=hashes(args.source)
-if args.case=='lifecycle':
+if args.case in ('lifecycle','close-timeout'):
     private=root/'lifecycle'
     private.mkdir()
-    run('lifecycle',private)
+    run(args.case,private)
+    assert results[-1]['passed']
     assert hashes(args.source)==baseline
     print('PASS',results)
     sys.exit(0)

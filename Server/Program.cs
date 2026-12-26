@@ -30,5 +30,5 @@ builder.Services.AddSingleton<Consultation>();
 builder.Services.AddMcpServer(options => options.ServerInstructions = Procedure.Instructions)
     .WithStdioServerTransport()
     .WithTools<KnowledgeTools>().WithTools<InventorTools>().WithTools<MechanicalTools>()
-    .WithTools<LiveTools>().WithTools<TimingTools>().WithTools<ContributionTools>().WithTools<TeamTools>().WithTools<DrawingTools>();
+    .WithTools<LiveTools>().WithTools<TimingTools>().WithTools<ContributionTools>().WithTools<TeamTools>().WithTools<DrawingTools>().WithTools<ProfileTools>();
 await builder.Build().RunAsync();

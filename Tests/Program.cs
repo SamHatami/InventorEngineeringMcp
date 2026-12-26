@@ -34,13 +34,31 @@ void Require(bool pass,string context)
 {
     if (!pass) throw new InvalidOperationException(context);
 }
+async Task CheckProfile(string name,JsonElement value,bool expected,string build)
+{
+    var template=JsonSerializer.Deserialize<JsonElement>(await Call("validation_profiles",new {name}))[0].GetRawText();
+    var result=await Call("evaluate_profile",new {profile=template,evidence=JsonSerializer.Serialize(new {build,value})});
+    Require(JsonSerializer.Deserialize<JsonElement>(result).GetProperty("passed").GetBoolean()==expected,result);
+    Console.WriteLine($"Profile {name} expected={expected} verified");
+}
+if(args is [_,"--lifecycle",var path])
+{
+    var observed=JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(path));
+    await CheckProfile("tank-lifecycle",observed,true,observed.GetProperty("build").GetString()!);
+    return;
+}
 if(args is [_, "--review-linked",var sourcePath])
 {
     var source="using System; using System.IO; using System.Linq; using System.Threading; using System.Collections.Generic;\n"+
-        File.ReadAllText(sourcePath);
+        File.ReadAllText(sourcePath).ReplaceLineEndings("\n");
     var review=await Call("review_csharp",new {year=2027,source});
     Console.WriteLine(review);
-    Require(review.Contains("Findings: 0. Compilation errors: 0."),"Linked operator review failed");
+    // The operator owns this opened copy. Keep the advisory visible and pin it to the guarded call.
+    var guarded=source.IndexOf("Check(Known(opened.FullFileName));\n            opened.Close(true);",StringComparison.Ordinal);
+    int line=guarded<0?0:source[..guarded].Count(c=>c=='\n')+2;
+    Require(review.Contains("Findings: 0. Compilation errors: 0.") ||
+        (line>0 && review.Contains("Findings: 1. Compilation errors: 0.") && review.Contains($"L{line} H2:")),
+        "Linked operator review failed");
     return;
 }
 if (readback)
@@ -56,12 +74,14 @@ if (readback)
 }
 if (args is [_, "--live",var phase,_])
 {
+    string hostBuild="";
     async Task<JsonElement> Live(string name,object input,string? rejection=null)
     {
         var response=await Call(name,input);
         var body=JsonDocument.Parse(response).RootElement;
         Require(rejection==null ? body.GetProperty("ok").GetBoolean() :
             body.GetProperty("error").GetString()==rejection,response);
+        if(rejection==null)hostBuild=body.GetProperty("build").GetString()!;
         Console.WriteLine($"{name} {rejection??"ok"}");
         return rejection==null?body.GetProperty("value"):default;
     }
@@ -72,6 +92,8 @@ if (args is [_, "--live",var phase,_])
         Require(status.GetProperty("linkedCopies").GetBoolean(),"Expected a linked broker");
         var first=await Live("inspect_linked_project",new {});
         Console.WriteLine(first.GetRawText());
+        if(first.GetProperty("layout").GetArrayLength()>0)
+            await CheckProfile("horizontal",first,false,hostBuild);
         var second=await Live("inspect_linked_project",new {});
         foreach(var key in new[]{"assemblies","parts","occurrences","leafOccurrences","sheets","views","dimensions"})
             Require(first.GetProperty(key).GetInt32()==second.GetProperty(key).GetInt32(),"Inconsistent inventory");
@@ -92,6 +114,8 @@ if (args is [_, "--live",var phase,_])
     {
         var scope=await Live("inspect_linked_project",new {});
         Console.WriteLine(scope.GetRawText());
+        await CheckProfile(phase,scope,true,hostBuild);
+        await CheckProfile(phase=="horizontal"?"vertical":"horizontal",scope,false,hostBuild);
         var start=phase=="horizontal"?233:258;
         var target=new {file="NOZ-N1.ipt",parameter="d1",mm=start+5};
         var copyRoot=Environment.GetEnvironmentVariable("IE_TEST_PRIVATE_COPY")!;
@@ -325,6 +349,7 @@ foreach (var year in new[]{2026,2027})
         ("T1","m.StartTransaction((_Document)d,\"test\");","var t=m.StartTransaction((_Document)d,\"test\"); t.End();"),
         ("H2","d.Close(true);","d.Close(false);"),
         ("V1","b.OnExecute += x=>{};","b.OnExecute += handler; b.OnExecute -= handler;"),
+        ("H1","Task.Run(()=>d?.DisplayName);","var name=d?.DisplayName; Task.Run(()=>name);"),
         ("H1","Task.Run(()=>d.DisplayName);","var name=d.DisplayName; Task.Run(()=>name);")})
     {
         foreach(var body in new[]{risk,safe})
@@ -350,9 +375,26 @@ foreach (var (dx,state) in new[]{(40,"overlap"),(50,"touching"),(52,"separate")}
 }
 Require((await Call("performance_evidence",new {query="linked"})).Contains("124010"),"Missing benchmark");
 await Call("performance_evidence",new {query=""},true);
+await Call("validation_profiles",new {name="unknown"},true);
+await CheckProfile("tank-lifecycle",JsonSerializer.SerializeToElement(new {command="NewTank"}),false,"31.20.33400.0");
+await Call("evaluate_profile",new {profile="{}",evidence="{}"},true);
+var custom=JsonSerializer.Serialize(new {schema=1,name="site",kind="command",build="31.20.33400.0",equals=new {command="Test"},maximum=new {elapsedMs=20}});
+foreach(int ms in new[]{19,20,21})
+{
+    var answer=await Call("evaluate_profile",new {profile=custom,evidence=JsonSerializer.Serialize(new {build="31.20.33400.0",value=new {command="Test",elapsedMs=ms}})});
+    Require(JsonSerializer.Deserialize<JsonElement>(answer).GetProperty("passed").GetBoolean()==(ms<=20),answer);
+}
 var sheetSample=new {sheets=1,dimensions=1,views=1,detached=0,overridden=0,staleViews=0,deferred=false,layout=Array.Empty<object>(),
-    sheetDetails=new[]{new {number=1,views=1,dimensions=1,detached=0,overridden=0,stale=0,invalidReferences=0}}};
+    sheetDetails=new[]{new {number=1,views=1,dimensions=1,detached=0,overridden=0,stale=0,invalidReferences=0,hidden=0,invalidValues=0}}};
 var inspection=JsonSerializer.Serialize(sheetSample);
+var duplicate=inspection.Replace("\"layout\":[]","\"layout\":[1],\"layout\":[]");
+await Call("compare_drawings",new {inspection=duplicate,dimensions=new[]{1},views=new[]{1}},true);
+foreach(var key in new[]{"invalidValues","invalidReferences","hidden"})
+{
+    var mutated=inspection.Replace($"\"{key}\":0",$"\"{key}\":1");
+    var flagged=await Call("compare_drawings",new {inspection=mutated,dimensions=new[]{1},views=new[]{1}});
+    Require(flagged.Contains($"sheet 1 {key} 1"),flagged);
+}
 Require((await Call("compare_drawings",new {inspection,dimensions=new[]{2},views=new[]{1}})).Contains("expected 2 found 1"),"Missing count warning");
 await Call("compare_drawings",new {inspection,dimensions=new[]{-1},views=new[]{1}},true);
 var timing = await Call("compare_timings",new {operation="apply + save",baselineMs=new[]{19,20,21},candidateMs=new[]{10,8,12}});
@@ -366,6 +408,7 @@ var local=JsonDocument.Parse(await Call("report_finding",new {api="Document.Clos
 var packet=await Call("package_contribution",new {id=local.GetProperty("id").GetString()});
 await Call("package_contribution",new {id="invalid"},true);
 await Call("import_contribution",new {packet="{}"},true);
+await Call("import_contribution",new {packet=packet.Replace("\"expected\":","\"expected\":\"bogus\",\"expected\":")},true);
 Require((await Call("import_contribution",new {packet})).Contains("\"duplicate\":true"),"Retry not deduplicated");
 await using(var peer=await McpClient.CreateAsync(new StdioClientTransport(new(){
     Command="dotnet",Arguments=[server],Name="Independent inbox",
@@ -374,6 +417,15 @@ await using(var peer=await McpClient.CreateAsync(new StdioClientTransport(new(){
 {
     var received=await peer.CallToolAsync("import_contribution",new Dictionary<string,object?>{{"packet",packet}});
     Require(received.IsError!=true && received.Content.OfType<TextContentBlock>().Single().Text.Contains("\"duplicate\":false"),"Independent import failed");
+    var foreign=JsonSerializer.Deserialize<JsonElement>(received.Content.OfType<TextContentBlock>().Single().Text).GetProperty("id").GetString();
+    var challenge=await Call("submit_validation",new {targetId=local.GetProperty("id").GetString(),version="2027",runId="transfer",outcome="challenge",reproduction="Synthetic repeat",evidence="Contradiction"});
+    var disputed=await Call("package_contribution",new {id=JsonSerializer.Deserialize<JsonElement>(challenge).GetProperty("id").GetString()});
+    var parameters=new Dictionary<string,object?>{{"packet",disputed}};
+    Require((await peer.CallToolAsync("import_contribution",parameters)).IsError==true,"Unmapped foreign ID accepted");
+    parameters["localTarget"]=foreign;
+    Require((await peer.CallToolAsync("import_contribution",parameters)).IsError!=true,"Mapped validation rejected");
+    var detail=await peer.CallToolAsync("get_contribution",new Dictionary<string,object?>{{"id",foreign}});
+    Require(detail.Content.OfType<TextContentBlock>().Single().Text.Contains("\"disputed\":true"),"Dispute lost");
 }
 Require(tools.All(t=>exercised.Contains(t.Name)),"Tool missing a client test");
 Console.WriteLine("Acceptance passed");

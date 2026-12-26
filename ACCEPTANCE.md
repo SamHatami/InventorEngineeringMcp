@@ -1,3 +1,54 @@
+# v2.0.0 · 2026-12-26
+
+[Sanitized evidence](evidence/2027-2-v20.json) · [Validation profiles](PROFILES.md) · [Quality fixture](Tests/README.md) · [Sharing](team/README.md)
+
+The installed Windows Release build passed SDK acceptance for 31 tools, including negative cases, cross-inbox transfer of a challenge, evidence exchange and recovery rejection. The desktop tests used Inventor Professional 2027.2 build 31.20.33400.0. The 2026 checks used installed metadata only.
+
+## 1.3 · C# review
+
+All seven risky examples and seven controls per interop matched on 30.40.43500.0 and 31.20.33400.0. Each emitted diagnostic included an Autodesk source. The test checks link presence. The policy behind a warning can require more than the API contract.
+
+The Tank 2027 add-in fixture at 22685fd9 bound 355 project source files plus generated global usings with zero compiler errors after running the logging and regex generators. The scan found two warnings.
+
+- **T2**, IptExporter.cs line 26. The return from [Update2](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Update2.htm) is ignored before breaking a derived link and saving. Stop on failure and test the resulting cleanup path. The code path is real. We did not reproduce a corrupt export.
+- **H2**, InventorPartBuilder.cs line 55. The caller creates the part and passes it to a failure cleanup helper. This is a false positive for borrowed-document risk. A parameter alone does not establish ownership.
+
+One actionable warning among two provides too little evidence to estimate production precision. Recall is unknown. No Tank source was changed. A separate H2 advisory in the linked operator remains visible. Unload now checks the private file list before closing. The SDK regression accepts only the guarded location and rejects additional findings.
+
+## 1.4 · Shared evidence
+
+Separate local clients exercised packet export, retry deduplication, independent import, rejection of an unmapped foreign parent and preservation of a mapped dispute. Duplicate JSON keys are rejected. This simulates separate installations with two local inboxes. No remote service or automatic sharing is enabled.
+
+## 1.5 · Measured performance
+
+The lookup tool exposes the historical v0.9 measurements with their source and separates provisional inbox results. This new 2.0 comparison repeated the three independent 1030 to 1100 mm support edits in a two-state assembly.
+
+| Boundary | Three fresh hosts | One reused host |
+|---|---|---|
+| Launch through exit | 41.31 + 41.19 + 41.02 = 123.52 s | 70.17 s |
+| Broker Apply | 6948, 6962, 6900 ms | 6863, 6643, 6680 ms |
+| Median Apply | 6948 ms | 6680 ms |
+
+The full run saved 53.35 s (43.2%). Avoiding repeated host initialization, the eight-second readiness wait per host and shutdown accounted for most of the difference. Timings include private copies, SDK clients, preview, stale and replay tests, verified reopen and independent readback. Queue, source preparation and pauses between trials are excluded. All six outputs passed the same dimension and BOM checks. One matched pair, fresh first, uncontrolled caches. Local provisional benchmark C-861ff518725c4f06ae95c0dcff8c18dd.
+
+## 1.6 · Installed add-in and lifecycle
+
+A private session executed the installed Tank NewTank button. It created a new unsaved assembly and showed its pane. Rejecting the discard prompt kept the assembly open. Confirming it closed the assembly. The test ended with zero documents and the saved test part unchanged. Separately, a native user length read 12, 12, 25, 12, 25 and 12 mm across initial save, abort, commit, undo, redo and discard/reopen. This tests one add-in command and the host transaction stack. It does not cover Tank Apply, every add-in callback or multi-step undo in a customer project.
+
+An early fixture assumed no new assembly and a case-sensitive pane ID. Manual inspection of the verified private session established the actual behaviour. The corrected test handles the owned document explicitly. Local provisional receipt C-d47dc6db10034963be51a6e4b9b80198 covers the native part sequence.
+
+## 1.7 and 2.0 · Drawings and validation profiles
+
+Separate read-only inspections and COM readback supplied the baseline for each generated fixture. Both seven-sheet drawings passed their own profiles and failed the opposite profile. The horizontal case retained 25 dimensions and the vertical 33. Both 5 mm nozzle edits changed five projected views, three CAD files, three backups and one companion each. Input hashes stayed unchanged. The damaged drawing failed its profile. The edge and unchanged-projection controls refused verification.
+
+All 13 regression stages passed, including expected interruption after a private part save. Explicit and managed recovery passed. Independent checks of all seven verified regression receipts matched 28 CAD files and 28 backups. The ordinary broker ended with zero documents open.
+
+## Independent review
+
+GPT-6.3 Astra on High reviewed the source. It found build stamping and a cleanup gap after a failed or blocked private close. The fixture now reads the executable version from the verified process, cleans up the owned assembly and uses a bounded supervisor. A separate induced close timeout exercised that recovery with expected host exit 1. The next normal lifecycle run passed. Follow-up static review found no remaining blocker in this path.
+
+The reviewer also flagged duplicate JSON keys, missing hidden and nonfinite dimension checks, a null-conditional worker access gap and a project scan that could exit successfully with binding errors. All were addressed. The reviewer performed static analysis. Native results were collected separately.
+
 # v1.2.0 · 2026-12-26
 
 [Sanitized results](evidence/2027-2-v12.json) · [Reading file changes](LINKED.md#review-the-files-after-apply)

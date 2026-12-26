@@ -28,7 +28,7 @@ On interop 31.20.33400.0 the snippet compiled with zero errors. The reviewer fou
 | Can my add-in call this method? | Exact signature and installed interop version from inspect_api. Build the actual solution with its dependencies. |
 | Why use it this way? | Rule ID, Autodesk source and any relevant [native observation](knowledge/native-evidence.md). Distinguish documented behavior from team policy. |
 | Will it work on our assemblies? | A disposable example on the target build. Compare expected values, affected files, drawings and reopened results. Exercise the add-in's own events, undo and failure paths. |
-| Is the result ready to release? | Review by the responsible engineer and the project's acceptance tests. The built-in C# checker covers two specific patterns and cannot certify a whole add-in. |
+| Is the result ready to release? | Review by the responsible engineer and the project's acceptance tests. The built-in C# checker covers six specific patterns and cannot certify a whole add-in. |
 
 The ordinary server works offline. An authorized operator controls [live sessions](LINKED.md). Client hooks can miss prompts. Check that the assistant actually consulted the MCP, and keep confidential data out of prompts and logs.
 
@@ -44,4 +44,4 @@ A failed experiment can prevent a colleague repeating it. For example, on two ve
 
 Search for similar evidence first. Record the build, smallest reproducible case, expected and actual outcomes and how you checked them. Confirm or challenge an existing claim when appropriate. Keep models, customer details and raw logs private. Keep the receipt.
 
-**The inbox is local to the Windows user.** Teammates do not automatically receive a submission. Share a sanitized reproducer through your team's review process. An independent reviewer can reproduce it and propose a sourced Git change. Rebuild and restart clients to distribute reviewed guidance. See the [contribution procedure](knowledge/contributing.md) and [release evidence](ACCEPTANCE.md).
+**The inbox is local to the Windows user.** Teammates do not automatically receive a submission. Use [the team workflow](team/README.md) to share a sanitized packet and reproducer through Git review. An independent reviewer can reproduce it and propose a sourced Git change. Rebuild and restart clients to distribute reviewed guidance. See the [contribution procedure](knowledge/contributing.md) and [release evidence](ACCEPTANCE.md).

@@ -10,6 +10,15 @@ pwsh -NoProfile -STA -File native/Test-InventorContracts.ps1 -Year 2026 -Scratch
 
 The example only compiles. After ownership checks, run without the final switch for native observations. Repeat for 2027 separately. Compare the output against each recorded result including the reopened contents. Exit status alone does not establish a match. Record version, build, template, exact revision and failures. Inspect retained files before cleanup. Restore the shared lease when the verified private process has exited.
 
+## Version 2.0 site fixtures
+
+Run each command using the authorized, exclusive worker above. Use the same generated input sets as for linked acceptance. No command accepts arbitrary add-in code.
+
+- Use `native/managed.py <scratch> --inventory` for two read-only inventories and independent per-sheet COM checks. Review expectations before changing knowledge/profiles.json. Use `--vessels` on separate fresh copies to verify matching and deliberately mismatched profiles, then edit and reopen. The damaged control in `--layout-control` must fail the horizontal profile.
+- Use `native/regression.py <fixture> <scratch> --case lifecycle` on a clean test workstation with the matching Tank add-in activated. It requires the English Tank discard question and the registered NewTank command. It launches a private process, verifies its executable version, creates a disposable IPT, checks abort, commit, undo, redo and reopen, executes NewTank and checks the new assembly and pane. It cancels the exact discard question and then confirms it for its own new assembly. The result is checked through the SDK against tank-lifecycle. No user project should be open.
+- Only in a dedicated disposable session use `--case close-timeout`. This intentionally withholds a response to the private prompt. The launcher checks its original process handle, window PID, client ID and test-file digest against a checkpoint written immediately before Close, then terminates that private process. A timeout in normal use fails the case. Unexpected documents or missing identity evidence require operator inspection.
+- For timing comparisons, `native/regression.py <prepared two-state input> <scratch> --paired-batch` measures three new processes followed by one containing three independent edits. Check all outputs independently. One pair is insufficient for a general performance claim.
+
 ## Managed operator acceptance
 
 Prepare a dedicated local scratch directory with three subfolders. M9-HX-201 and M9-PX-101 contain the flat CAD file sets from the generated horizontal and vertical Tank examples. Each must contain exactly one IAM, one IDW and all local IPTs. The benchmark subfolder contains the unmerged two-state input prepared by the multi case in regression.py. Copy only top-level CAD files. Never distribute models or raw logs.

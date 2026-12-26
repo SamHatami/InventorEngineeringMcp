@@ -45,8 +45,8 @@ internal static class ReviewEngine
             if(node.IsKind(SyntaxKind.AddAssignmentExpression) && node.Right is AnonymousFunctionExpressionSyntax &&
                model.GetSymbolInfo(node.Left).Symbol is IEventSymbol ev &&
                ev.ContainingAssembly.Name=="Autodesk.Inventor.Interop")
-                findings.Add($"L{node.GetLocation().GetLineSpan().StartLinePosition.Line+1} V1: [Medium, advisory] Inline event handler. Retain the delegate to unsubscribe. https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/ApplicationEvents.htm");
-        foreach(var node in tree.GetRoot().DescendantNodes().OfType<MemberAccessExpressionSyntax>())
+                findings.Add($"L{node.GetLocation().GetLineSpan().StartLinePosition.Line+1} V1: [Medium, advisory] Inline event handler. Retain the delegate to unsubscribe. https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/ApplicationEvents.htm https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/events/how-to-subscribe-to-and-unsubscribe-from-events");
+        foreach(var node in tree.GetRoot().DescendantNodes().Where(n=>n is MemberAccessExpressionSyntax or MemberBindingExpressionSyntax))
             if(Worker(node,model) && model.GetSymbolInfo(node).Symbol is IPropertySymbol or IMethodSymbol &&
                model.GetSymbolInfo(node).Symbol?.ContainingAssembly?.Name=="Autodesk.Inventor.Interop")
                 findings.Add($"L{node.GetLocation().GetLineSpan().StartLinePosition.Line+1} H1: [Medium, advisory] Inventor member inside Task.Run. Verify owner thread and pass plain values. https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Application.htm https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.run");

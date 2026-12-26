@@ -1,8 +1,8 @@
 # Inventor Engineering MCP
 
-[Why use and contribute to this MCP?](WHY.md) · [One-page guide](output/pdf/Inventor-Engineering-MCP.pdf) · [Validation results](ACCEPTANCE.md)
+[Why use and contribute to this MCP?](WHY.md) · [Archived 1.1 one-page guide](output/pdf/Inventor-Engineering-MCP.pdf) · [Validation results](ACCEPTANCE.md)
 
-Version 1.2.0 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. The 17 offline tools require no network, document access or Inventor licence. Eight additional tools support an [operator-run Inventor broker and evidence exchange](LIVE.md), including [managed private startup, read-only project inspection, drawing layout checks, [file change reports](LINKED.md#review-the-files-after-apply), persistent batch sessions, shared subassemblies and multi-state model changes, structured and parts-only BOM checks including merged leaf parts, drawing dimensions and recovery on private copies](LINKED.md).
+Version 2.0.0 provides local Inventor guidance and a contribution inbox over stdio using the [official C# SDK](https://github.com/modelcontextprotocol/csharp-sdk). Roslyn binds C# snippets. SQLite indexes reviewed Markdown in memory and stores provisional contributions separately on disk. The 23 offline tools require no network, document access or Inventor licence. Eight additional tools support an [operator-run Inventor broker and evidence exchange](LIVE.md), including [managed private startup, read-only project inspection, drawing layout checks, file change reports, persistent batch sessions, shared subassemblies and multi-state model changes, structured and parts-only BOM checks including merged leaf parts, drawing dimensions and recovery on private copies](LINKED.md).
 
 ## Install on Windows
 
@@ -59,6 +59,19 @@ Search with `find_similar_findings` using `{"query":"Save2"}`. Use `report_findi
 
 Clients under the same Windows account share `%LOCALAPPDATA%\InventorEngineeringMcp\contributions.db`. Set INVENTOR_ENGINEERING_HOME to override the directory. Sanitize inputs yourself. The database contains plaintext and basic input checks cannot detect every secret. No automatic synchronization or promotion occurs. Reviewed changes go through Git and require republishing and restarting the server.
 
+## Validation and sharing
+
+[Project profiles](PROFILES.md) · [Shared evidence workflow](team/README.md) · [File change reports](LINKED.md#review-the-files-after-apply)
+
+| Tool | Purpose |
+|---|---|
+| validation_profiles | List templates or request an exact name |
+| evaluate_profile | Check a build and supplied observations against independently reviewed expectations |
+| compare_drawings | Check per-sheet view and dimension counts, references, health and bounding boxes |
+| performance_evidence | Find historical measurements by operation, plus provisional local benchmark matches |
+| package_contribution | Prepare one local receipt for manual review |
+| import_contribution | Replay one reviewed packet through local validation and deduplication |
+
 ## Engineering tools
 
 | Name | Example input | Scope |
@@ -67,7 +80,7 @@ Clients under the same Windows account share `%LOCALAPPDATA%\InventorEngineering
 | inspect_api | `{"year":2027,"type":"Document","member":"Update2"}` | Exact type, case-insensitive member substring, first 80 signatures |
 | search_knowledge | `{"query":"F1"}` | Exact ID or literal keyword. Empty string lists all entries |
 | native_evidence | `{}` | Six historical experiment pairs on 2026.4 and 2027.2 |
-| review_csharp | `{"year":2026,"source":"class C { void Run(Inventor.Document d) { d.Update2(true); } }"}` | Advisory T2 and F2 diagnostics with binding errors |
+| review_csharp | `{"year":2026,"source":"class C { void Run(Inventor.Document d) { d.Update2(true); } }"}` | Six semantic patterns with severity, confidence, sources and binding errors |
 | block_properties | `{"xMm":100,"yMm":50,"zMm":20,"densityKgM3":7850}` | Analytical reference block |
 | cube_interference | `{"sideMm":50,"dxMm":40}` | Analytical common volume of two axis-aligned cubes |
 | compare_timings | `{"operation":"same warm edit","baselineMs":[30,31,32],"candidateMs":[20,21,22]}` | Median, nearest-rank p95, relative reduction and speedup |

@@ -1,0 +1,8 @@
+[
+  {"schema":1,"name":"horizontal","kind":"drawing","build":"31.20.33400.0",
+   "equals":{"assemblies":1,"parts":19,"occurrences":19},"views":[4,1,1,6,2,2,0],"dimensions":[9,7,2,6,1,0,0]},
+  {"schema":1,"name":"vertical","kind":"drawing","build":"31.20.33400.0",
+   "equals":{"assemblies":1,"parts":25,"occurrences":34},"views":[3,2,1,8,2,4,0],"dimensions":[10,10,4,8,1,0,0]},
+  {"schema":1,"name":"tank-lifecycle","kind":"command","build":"31.20.33400.0",
+   "equals":{"command":"NewTank","cancelledClose":true,"confirmedDiscard":true,"unchanged":true,"valuesMm":[12,12,25,12,25,12],"openDocuments":0}}
+]

@@ -1,7 +1,7 @@
 """Site-only, fixed Tank command on a verified private host. No command strings from MCP."""
 from pathlib import Path
-import hashlib,json,sys,time
-import pywintypes,win32com.client,win32process,win32gui,win32con,threading
+import hashlib,json,sys,time,subprocess,os
+import win32api,pywintypes,win32com.client,win32process,win32gui,win32con,threading
 
 if not __debug__:raise RuntimeError('Assertions required')
 pid=int(sys.argv[1])
@@ -9,6 +9,13 @@ root=Path(sys.argv[2]).resolve()
 assert not any(root.iterdir())
 app=win32com.client.GetActiveObject('Inventor.Application')
 assert win32process.GetWindowThreadProcessId(app.MainFrameHWND)[1]==pid
+handle=win32api.OpenProcess(win32con.PROCESS_QUERY_INFORMATION|win32con.PROCESS_VM_READ,False,pid)
+try:exe=Path(win32process.GetModuleFileNameEx(handle,0))
+finally:handle.Close()
+assert exe==Path(r'C:\Program Files\Autodesk\Inventor 2027\Bin\Inventor.exe')
+info=win32api.GetFileVersionInfo(str(exe),chr(92))
+build='.'.join(str((info[key]>>shift)&65535) for key in ('FileVersionMS','FileVersionLS') for shift in (16,0))
+assert build=='31.20.33400.0'
 assert app.Ready and app.SoftwareVersion.DisplayVersion=='2027.2' and not app.Documents.Count
 assert app.ApplicationAddIns.ItemById('{E7B58B01-4470-4E80-99AA-2A62C6A31027}').Activated
 path=root/'trial.ipt'
@@ -49,17 +56,10 @@ try:
     def pane():
         return next((w for w in app.UserInterfaceManager.DockableWindows if w.InternalName.lower()=='sovelia.tank.rewrite.editor'),None)
     assert not pane() or not pane().Visible
-    button.Execute2(True)
-    deadline=time.monotonic()+20
-    while time.monotonic()<deadline and not (pane() and pane().Visible):time.sleep(.15)
-    assert app.Documents.Count==2 and pane() and pane().Visible
-    assembly=app.ActiveDocument
-    assert assembly.DocumentType==12291 and not assembly.FullFileName and assembly.Dirty
-    pane().Visible=False
-    assert not pane().Visible and not d.Dirty
-    print('Tank private unsaved assembly and pane verified',flush=True)
-    for answer in (win32con.IDNO,win32con.IDYES):
-        assert app.Documents.Count==2 and not assembly.FullFileName and assembly.Dirty
+    def answer_close(assembly,answer):
+        assert win32process.GetWindowThreadProcessId(app.MainFrameHWND)[1]==pid
+        assert app.Documents.Count==2 and Path(d.FullFileName).resolve()==path
+        assert not assembly.FullFileName and assembly.DocumentType==12291 and assembly.Dirty
         clicked=[]
         def respond(choice):
             until=time.monotonic()+20
@@ -80,15 +80,45 @@ try:
                 win32gui.EnumWindows(handle,None)
                 time.sleep(.1)
         watcher=threading.Thread(target=respond,args=(answer,))
-        watcher.start()
+        checkpoint=root/'owned-close.json'
+        checkpoint.write_text(json.dumps([pid,os.getpid(),int(app.MainFrameHWND),str(path),digest.hex()]))
+        suppress='--hold-close' in sys.argv[3:]
+        if not suppress:watcher.start()
         try:assembly.Close(True)
         except pywintypes.com_error:
             if answer!=win32con.IDNO:raise
-        watcher.join()
+        finally:
+            checkpoint.unlink()
+            if not suppress:watcher.join()
         assert clicked==[answer]
-        assert app.Documents.Count==(2 if answer==win32con.IDNO else 1)
-        print('Verified close answer',answer,flush=True)
+
+    assembly=None
+    try:
+        button.Execute2(True)
+        deadline=time.monotonic()+20
+        while time.monotonic()<deadline and app.Documents.Count!=2:time.sleep(.15)
+        assert app.Documents.Count==2 and Path(d.FullFileName).resolve()==path
+        new=app.ActiveDocument
+        assert new.DocumentType==12291 and not new.FullFileName and new.Dirty
+        assembly=new
+        while time.monotonic()<deadline and not (pane() and pane().Visible):time.sleep(.15)
+        assert pane() and pane().Visible
+        pane().Visible=False
+        assert not pane().Visible and not d.Dirty
+        print('Tank private unsaved assembly and pane verified',flush=True)
+        answer_close(assembly,win32con.IDNO)
+        assert app.Documents.Count==2 and assembly.Dirty
+        print('Verified cancel close',flush=True)
+    finally:
+        if assembly is not None and app.Documents.Count==2:
+            answer_close(assembly,win32con.IDYES)
+    assert app.Documents.Count==1 and not d.Dirty
+    print('Verified discard',flush=True)
 finally:d.Close(True)
 assert not app.Documents.Count and hashlib.sha256(path.read_bytes()).digest()==digest
-(root/'lifecycle.json').write_text(json.dumps(dict(command='NewTank',cancelledClose=True,confirmedDiscard=True,valuesMm=values,openDocuments=0,unchanged=True)))
+(root/'lifecycle.json').write_text(json.dumps(dict(build=build,command='NewTank',cancelledClose=True,confirmedDiscard=True,valuesMm=values,openDocuments=0,unchanged=True)))
+base=Path(__file__).resolve().parents[1]
+subprocess.run(['dotnet',base/'Tests/bin/Release/net10.0-windows/Tests.dll',
+                base/'artifacts/server/InventorEngineeringMcp.dll','--lifecycle',root/'lifecycle.json'],
+               check=True,timeout=30,env={**os.environ,'INVENTOR_ENGINEERING_HOME':str(root/'profile')})
 print('PASS lifecycle')

@@ -21,6 +21,7 @@ internal sealed class TeamTools(ContributionStore store,Catalog catalog)
         if(packet.Length>200000) throw new ArgumentException("Packet too large");
         using var doc=JsonDocument.Parse(packet);
         var root=doc.RootElement;
+        ProfileTools.CheckKeys(root);
         if(root.GetProperty("format").GetString()!="inventor-evidence-1") throw new ArgumentException("Unknown format");
         var r=root.GetProperty("untrusted");
         if(r.GetProperty("schemaVersion").GetInt32()!=1) throw new ArgumentException("Unknown schema");
