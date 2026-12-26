@@ -2,7 +2,11 @@
 
 After a locked Release build and publish, run the [SDK acceptance client](../README.md) and `python -X utf8 Tests/quality.py`. The latter requires both interops and uses isolated local storage. It returns nonzero on any source, diagnostic or binding mismatch. Preserve the JSON with the validation evidence. No Python execution is exposed by MCP.
 
-The matrix has 31 risky examples and 31 controls per year. It checks direct and null-conditional member access in Task.Run separately. It scores whether the named diagnostic is present, whether an extra one is emitted and whether each finding includes an Autodesk link. These are pattern labels. They cannot establish production precision, recall or link authority.
+The matrix has 35 risky examples and 35 controls per year. It checks direct and null-conditional member access in Task.Run separately, and null-conditional forms of the discarded result and Close checks. The 1.0.0 scorecard in evidence predates those four pairs. It scores whether the named diagnostic is present, whether an extra one is emitted and whether each finding includes an Autodesk link. These are pattern labels. They cannot establish production precision, recall or link authority.
+
+## Without Inventor
+
+`dotnet Tests/bin/Release/net10.0-windows/Tests.dll <server dll> --offline` runs the stdio checks that need no interop, plus the reviewer against a small stub. CI uses this mode. It never replaces full acceptance.
 
 ## Autodesk samples
 

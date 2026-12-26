@@ -9,11 +9,27 @@ using ModelContextProtocol.Server;
 [McpServerToolType]
 internal sealed class LiveTools(ContributionStore store)
 {
-    internal static readonly string Pipe="InventorEngineering-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-        Environment.GetEnvironmentVariable("INVENTOR_ENGINEERING_HOME")??Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))));
+    internal static readonly string Pipe=PipeFor(
+        Environment.GetEnvironmentVariable("INVENTOR_ENGINEERING_HOME")??Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    internal static string PipeFor(string home)=>"InventorEngineering-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(home)));
+
+    // The broker holds this name while it runs. It separates a busy broker from a missing one.
+    internal static string RunningName(string pipe)=>@"Global\"+pipe;
+
+    static bool BrokerRunning()
+    {
+        try
+        {
+            if(!Mutex.TryOpenExisting(RunningName(Pipe),out var running)) return false;
+            running.Dispose();
+            return true;
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     [McpServerTool(Name="live_status",ReadOnly=true)]
-    [Description("Discover the operator broker, scoped open files, in-memory write permission, linked copy mode and Autodesk tool names. Names do not grant access.")]
+    [Description("Discover the operator broker, scoped open files, in-memory write permission, linked copy mode, the last edit outcome and Autodesk tool names. broker_busy means another request, possibly an edit, is still running. Check again later. Names do not grant access.")]
     public Task<string> Status()=>Send(new("status"));
 
     [McpServerTool(Name="inspect_live_document",ReadOnly=true)]
@@ -37,7 +53,7 @@ internal sealed class LiveTools(ContributionStore store)
     public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
 
     [McpServerTool(Name="apply_linked_change",Destructive=true,Idempotent=false)]
-    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available, drawing dimensions and layout regressions, save, close and reopen. Check fileEffects for verified CAD saves, backups and companion changes. Review companions separately. On any failure inspect the copies. Never retry automatically.")]
+    [Description("After exact authorization, consume a linked ticket once. Regenerate private copies, verify geometry, structured BOM when available, drawing dimensions and layout regressions, save, close and reopen. Check fileEffects for verified CAD saves, backups and companion changes. Review companions separately. On outcome_unknown the edit can still be running. Poll live_status until lastEdit reports it. On any failure inspect the copies. Never retry automatically.")]
     public Task<string> ApplyLinked(string ticket)=>Send(new("apply_linked",Ticket:ticket));
 
     [McpServerTool(Name="live_history",ReadOnly=true,OpenWorld=false)]
@@ -63,7 +79,7 @@ internal sealed class LiveTools(ContributionStore store)
         }
         catch(Exception e) when(e is IOException or TimeoutException or UnauthorizedAccessException)
         {
-            result=JsonSerializer.Serialize(new {ok=false,error=sent?"outcome_unknown":"broker_unavailable"});
+            result=JsonSerializer.Serialize(new {ok=false,error=sent?"outcome_unknown":e is TimeoutException && BrokerRunning()?"broker_busy":"broker_unavailable"});
         }
         using var doc=JsonDocument.Parse(result);
         var body=doc.RootElement;
@@ -91,7 +107,7 @@ record Observation(Guid Id,DateTimeOffset Utc,string Operation,string Outcome,st
            Outcome is not ("ok" or "invalid_input" or "unsafe_parameter" or "unsafe_part" or "incomplete"
                or "protocol_error" or "adapter_error" or "native_failure" or "unsupported" or "read_only"
                or "linked_failed" or "wrong_document" or "outside_scope" or "not_open" or "stale" or "expired" or "unchanged"
-               or "invalid_ticket" or "session_lost" or "inspect_before_retry" or "broker_unavailable" or "outcome_unknown"))
+               or "invalid_ticket" or "session_lost" or "inspect_before_retry" or "broker_unavailable" or "broker_busy" or "outcome_unknown"))
             throw new InvalidDataException("Invalid observation");
     }
 }

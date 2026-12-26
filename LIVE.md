@@ -15,11 +15,11 @@ dotnet $server --broker $ownedPid $folder
 
 Append `--allow-writes` only for an authorized edit session. Wait for Ready on stderr. Use Ctrl+C to stop the broker. It releases its Autodesk adapter and leaves Inventor open. Finish the site's cleanup and licence procedure. After a disconnect check Inventor before restarting. The broker does not retry operations or launch Inventor.
 
-Each client starts its usual stdio server with the same account, elevation and INVENTOR_ENGINEERING_HOME setting. A Windows current-user named pipe serializes requests through a single adapter. A busy client can time out. All processes under that account are trusted peers. The ticket is a one-use capability, not proof of human consent. Avoid concurrent manual edits, external automation, untrusted add-ins, rules and models. The preflight and edit are separate Autodesk calls. There is no atomic rollback.
+Each client starts its usual stdio server with the same account, elevation and INVENTOR_ENGINEERING_HOME setting. A Windows current-user named pipe serializes requests through a single adapter. A client waits 90 seconds for a reply. On outcome_unknown the edit can still be running and can still save linked copies. live_status returns broker_busy while the broker is occupied and broker_unavailable when none is running. Once it answers, lastEdit gives the operation, outcome and completion time of the last apply in that job. Null means none completed. Refused tickets do not change it. broker_busy needs matching server and operator builds. All processes under that account are trusted peers. The ticket is a one-use capability, not proof of human consent. Avoid concurrent manual edits, external automation, untrusted add-ins, rules and models. The preflight and edit are separate Autodesk calls. There is no atomic rollback.
 
 | MCP tool | Example input | Result |
 |---|---|---|
-| live_status | `{}` | PID, build, edit permission, scoped open filenames and discovered Autodesk names |
+| live_status | `{}` | PID, build, edit permission, last edit outcome, scoped open filenames and discovered Autodesk names |
 | inspect_live_document | `{"file":"Test.iam"}` | Document info and occurrence states including subcomponents, up to 100 pages. Incomplete counts fail |
 | preview_parameter_change | `{"file":"Test.ipt","parameter":"ProbeLength","mm":25}` | Before and after, Ticket and expiry. A successful preview supersedes the last across clients |
 | apply_parameter_change | `{"ticket":"<Ticket>"}` | Recheck, edit, update and verify the nominal model value. Leaves the document dirty and unsaved |

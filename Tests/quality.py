@@ -6,6 +6,10 @@ if not __debug__:raise RuntimeError('Assertions required')
 root=Path(__file__).resolve().parents[1]
 cases=[
     ('T2','d.Update2(true);','if(!d.Update2(false)) return;'),
+    ('T2','d?.Update2(true);','if(d?.Update2(false)!=true) return;'),
+    ('R1','d?.Rebuild2(true);','if(d?.Rebuild2(false)!=true) return;'),
+    ('T1','m?.StartTransaction((_Document)d,"test");','var tx=m?.StartTransaction((_Document)d,"test"); tx?.Abort();'),
+    ('H2','d?.Close(true);','d?.Close(false);'),
     ('F2','d.Save2();','d.Save2(false);'),
     ('T1','m.StartTransaction((_Document)d,"test");','var tx=m.StartTransaction((_Document)d,"test"); tx.Abort();'),
     ('H1','Task.Run(()=>d.DisplayName);','var n=d.DisplayName; Task.Run(()=>n);'),

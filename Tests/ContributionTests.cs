@@ -28,6 +28,11 @@ internal static class ContributionTests
         check(retry.GetProperty("id").GetString()==id && retry.GetProperty("duplicate").GetBoolean(),retry.ToString());
         await tool("report_finding",finding with {version="2029"},true);
         await tool("report_finding",finding with {evidence=@"D:\users\private\secret.iam"},true);
+        foreach (var leak in new[]{"mail someone@example.com","opened ACME-Tank.ipt","ghp_"+new string('a',36),
+            "Authorization: x","Bearer "+new string('b',24),"accessToken=abc","password: x"})
+            check((await tool("report_finding",finding with {evidence=leak},true)).Contains("Remove local paths"),leak);
+        foreach (var plain in new[]{"Task.Run(work, cancellationToken: ct)","saved an .ipt with ModelContextProtocol@2.5.0"})
+            check((await Call("report_finding",finding with {evidence=plain})).Contains("\"imported\":false"),plain);
         check((await Call("report_finding",new {finding.api,version="2026",finding.title,finding.observed,
             finding.expected,finding.reproduction})).Contains("hypothesis"),"Unverified claim classified incorrectly");
         var similar = await Call("find_similar_findings",new {query="Update2 recompute"});

@@ -37,6 +37,26 @@ internal static class ReviewEngine
             .Append("Advisory snippet analysis only. Unresolved calls and downstream control flow are outside coverage."));
     }
 
+    // In a?.B() the invocation sits inside a conditional access that carries the statement context.
+    private static bool Discarded(IOperation op)
+    {
+        while(op.Parent is IConditionalAccessOperation access && access.WhenNotNull==op) op=access;
+        while(op.Parent is IConversionOperation { IsImplicit:true } conversion) op=conversion;
+        return op.Parent is IExpressionStatementOperation or ISimpleAssignmentOperation { Target: IDiscardOperation };
+    }
+
+    private static IOperation? Receiver(IInvocationOperation op)
+    {
+        if(op.Instance is not IConditionalAccessInstanceOperation) return op.Instance;
+        IOperation current=op;
+        while(current.Parent is { } parent)
+        {
+            if(parent is IConditionalAccessOperation access && access.WhenNotNull==current) return access.Operation;
+            current=parent;
+        }
+        return null;
+    }
+
     internal static List<string> Scan(SemanticModel model)
     {
         var tree=model.SyntaxTree;
@@ -59,14 +79,13 @@ internal static class ReviewEngine
         {
             if (model.GetOperation(node) is not IInvocationOperation op) continue;
             var method = op.TargetMethod;
+            bool discarded=Discarded(op),supplied=Receiver(op) is IParameterReferenceOperation;
             if (method.ContainingAssembly.Name != "Autodesk.Inventor.Interop") continue;
             var line = node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
             var key=method.ContainingType.Name.TrimStart('_')+"."+method.Name;
             if(method.Name=="Rebuild2" && method.ReturnType.SpecialType==SpecialType.System_Boolean) key="Document.Rebuild2";
             if(Checks.TryGetValue(key,out var check))
             {
-                bool discarded=op.Parent is IExpressionStatementOperation or ISimpleAssignmentOperation { Target: IDiscardOperation };
-                bool supplied=op.Instance is IParameterReferenceOperation;
                 bool Arg(int index,bool expected)=>op.Arguments.Any(a=>a.Parameter?.Ordinal==index && a.Value.ConstantValue.Value is bool b && b==expected);
                 bool hit=check.Number switch
                 {
@@ -79,16 +98,14 @@ internal static class ReviewEngine
                 };
                 if(hit) findings.Add($"L{line} R{check.Number}: [Medium, advisory] {check.Advice} https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/{key.Replace('.','_')}.htm");
             }
-            if (method.Name == "Update2" && method.ReturnType.SpecialType == SpecialType.System_Boolean &&
-                op.Parent is IExpressionStatementOperation or ISimpleAssignmentOperation { Target: IDiscardOperation })
+            if (method.Name == "Update2" && method.ReturnType.SpecialType == SpecialType.System_Boolean && discarded)
                 findings.Add($"L{line} T2: [High, direct] https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Update2.htm ignored {method.ContainingType.Name}.Update2 result. Stop dependent work on false.");
             if (method.Name == "Save2" && op.Arguments.Any(a=>a.Parameter?.Ordinal==0 && a.IsImplicit))
                 findings.Add($"L{line} F2: [High, direct] Save2 implicitly saves dirty dependents. Confirm save scope. https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Save2.htm");
-            if(method.Name=="StartTransaction" && method.ContainingType.Name=="TransactionManager" &&
-                op.Parent is IExpressionStatementOperation or ISimpleAssignmentOperation { Target: IDiscardOperation })
+            if(method.Name=="StartTransaction" && method.ContainingType.Name=="TransactionManager" && discarded)
                 findings.Add($"L{line} T1: [High, advisory] Discarded transaction. Verify ownership and completion on failure. https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/TransactionManager_StartTransaction.htm");
             if(method.Name=="Close" && method.ContainingType.Name.EndsWith("Document",StringComparison.Ordinal) &&
-                op.Instance is IParameterReferenceOperation && op.Arguments.Any(a=>a.Parameter?.Name=="SkipSave" && a.Value.ConstantValue is { HasValue:true,Value:true }))
+                supplied && op.Arguments.Any(a=>a.Parameter?.Name=="SkipSave" && a.Value.ConstantValue is { HasValue:true,Value:true }))
                 findings.Add($"L{line} H2: [High, advisory] Close(true) on a document parameter. Verify ownership before discarding edits. https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Document_Close.htm");
         }
         return findings;

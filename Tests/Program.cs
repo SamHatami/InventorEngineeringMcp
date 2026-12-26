@@ -3,6 +3,8 @@ using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
+// Skips only the checks that need an installed interop. Never a substitute for full acceptance.
+bool offline=args is [_,"--offline"];
 if(args is ["--sdk-projects",var sdk]) { ProjectReview.Sdk(sdk); return; }
 if(args is ["--project",var items,var project]) { ProjectReview.Run(items,project); return; }
 var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
@@ -10,7 +12,7 @@ var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
 if (!File.Exists(server)) throw new FileNotFoundException(server);
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 using var sandbox = new TestStore();
-if(args.Length<=1) AuditTests.Run(sandbox.Path);
+if(args.Length<=1 || offline) { AuditTests.Run(sandbox.Path); HostFreeTests.Run(sandbox.Path); }
 var readback = args is [_, "--readback", _, _];
 var folder = args is [_, "--live",_,var home] ? home : args is [_, "--imported",var dest] ? dest : readback ? Path.GetFullPath(args[2]) : sandbox.Path;
 var timer = Stopwatch.StartNew();
@@ -28,6 +30,7 @@ async Task<string> Call(string tool, object payload, bool expectError = false)
     var result = await client.CallToolAsync(tool,args,cancellationToken:timeout.Token);
     var text = string.Join("\n",result.Content.OfType<TextContentBlock>().Select(block=>block.Text));
     if ((result.IsError == true) != expectError) throw new Exception($"{tool}: {text}");
+    if (expectError && text==$"An error occurred invoking '{tool}'.") throw new Exception($"{tool} hid its error message");
     exercised.Add(tool);
     return text;
 }
@@ -321,6 +324,8 @@ foreach(var (name,payload) in new (string,object)[]{
     ("apply_linked_change",new {ticket="invalid"}),
     ("apply_parameter_change",new {ticket="invalid"})})
     Require((await Call(name,payload)).Contains("broker_unavailable"),name);
+using(new Mutex(false,LiveTools.RunningName(LiveTools.PipeFor(folder))))
+    Require((await Call("live_status",new {})).Contains("broker_busy"),"Busy broker reported as missing");
 await Call("live_history",new {limit=0},true);
 Require((await Call("live_history",new {})).Contains("broker_unavailable"),"Missing failure record");
 var knowledge = await Call("search_knowledge",new {query=""});
@@ -374,6 +379,9 @@ foreach (var year in new[]{2026,2027})
     foreach(var (id,risk,safe) in new[]{
         ("T1","m.StartTransaction((_Document)d,\"test\");","var t=m.StartTransaction((_Document)d,\"test\"); t.End();"),
         ("H2","d.Close(true);","d.Close(false);"),
+        ("T2","d?.Update2(true);","if(d?.Update2(false)!=true) return;"),
+        ("T1","m?.StartTransaction((_Document)d,\"test\");","var t=m?.StartTransaction((_Document)d,\"test\"); t?.End();"),
+        ("H2","d?.Close(true);","d?.Close(false);"),
         ("V1","b.OnExecute += x=>{};","b.OnExecute += handler; b.OnExecute -= handler;"),
         ("H1","Task.Run(()=>d?.DisplayName);","var name=d?.DisplayName; Task.Run(()=>name);"),
         ("H1","Task.Run(()=>d.DisplayName);","var name=d.DisplayName; Task.Run(()=>name);")})
@@ -388,7 +396,14 @@ foreach (var year in new[]{2026,2027})
     var other = await Call("review_csharp",new {year,source="class C { bool Update2()=>true; void Run(){Update2();} }"});
     Require(other.Contains("Findings: 0"),other);
 }
-await Call("inspect_api",new {year=2020,type="Document"},true);
+Require((await Call("inspect_api",new {year=2020,type="Document"},true)).Contains("Choose Inventor 2026 or 2027"),"Missing year guidance");
+if(available.Count==0 && offline)
+{
+    foreach(var (name,payload) in new (string,object)[]{("inspect_api",new {year=2027,type="Document"}),
+        ("review_csharp",new {year=2027,source=sample}),("api_reference",new {year=2027,type="Document"}),
+        ("search_api_constraints",new {year=2027,query="must"})})
+        Require((await Call(name,payload,true)).Contains("Missing Inventor 2027 interop"),name);
+}
 await Call("block_properties",new {xMm=-1,yMm=50,zMm=20,densityKgM3=7850},true);
 var block = new {xMm=100,yMm=50,zMm=20,densityKgM3=7850};
 var b = JsonDocument.Parse(await Call("block_properties",block)).RootElement;
@@ -430,12 +445,15 @@ var timing = await Call("compare_timings",new {operation="apply + save",baseline
 var stats = JsonDocument.Parse(timing).RootElement;
 Require(stats.GetProperty("medianReductionPercent").GetDouble()==50 && stats.GetProperty("speedup").GetDouble()==2,timing);
 await Call("compare_timings",new {operation="invalid",baselineMs=Array.Empty<int>(),candidateMs=new[]{1}},true);
-if (available.Count == 0) throw new Exception("No installed interop. Full acceptance requires Inventor.");
+if (available.Count == 0 && !offline) throw new Exception("No installed interop. Full acceptance requires Inventor.");
 Require(client.ServerInstructions?.Contains("consult_inventor") == true,"Missing startup procedure");
 await ContributionTests.Run(Call,Require,server,sandbox.Path);
 var local=JsonDocument.Parse(await Call("report_finding",new {api="Document.Close",version="2027",title="Transfer fixture",expected="closed",observed="closed",reproduction="New disposable part"})).RootElement;
 var packet=await Call("package_contribution",new {id=local.GetProperty("id").GetString()});
 await Call("package_contribution",new {id="invalid"},true);
+Require((await Call("package_contribution",new {id="T2"},true)).Contains("local C- receipt"),"Reviewed rule packaged");
+Require(await Call("package_contribution",new {id="C-"+local.GetProperty("id").GetString()![2..].ToUpperInvariant()})==packet,"Uppercase receipt ID refused");
+Require(packet.Contains("\"imported\":false"),packet);
 await Call("import_contribution",new {packet="{}"},true);
 await Call("import_contribution",new {packet=packet.Replace("\"expected\":","\"expected\":\"bogus\",\"expected\":")},true);
 Require((await Call("import_contribution",new {packet})).Contains("\"duplicate\":true"),"Retry not deduplicated");
@@ -445,7 +463,7 @@ await using(var peer=await McpClient.CreateAsync(new StdioClientTransport(new(){
 })))
 {
     var received=await peer.CallToolAsync("import_contribution",new Dictionary<string,object?>{{"packet",packet}});
-    Require(received.IsError!=true && received.Content.OfType<TextContentBlock>().Single().Text.Contains("\"duplicate\":false"),"Independent import failed");
+    Require(received.IsError!=true && received.Content.OfType<TextContentBlock>().Single().Text is {} added && added.Contains("\"duplicate\":false") && added.Contains("\"imported\":true"),"Independent import failed");
     var foreign=JsonSerializer.Deserialize<JsonElement>(received.Content.OfType<TextContentBlock>().Single().Text).GetProperty("id").GetString();
     var challenge=await Call("submit_validation",new {targetId=local.GetProperty("id").GetString(),version="2027",runId="transfer",outcome="challenge",reproduction="Synthetic repeat",evidence="Contradiction"});
     var disputed=await Call("package_contribution",new {id=JsonSerializer.Deserialize<JsonElement>(challenge).GetProperty("id").GetString()});
@@ -454,10 +472,11 @@ await using(var peer=await McpClient.CreateAsync(new StdioClientTransport(new(){
     parameters["localTarget"]=foreign;
     Require((await peer.CallToolAsync("import_contribution",parameters)).IsError!=true,"Mapped validation rejected");
     var detail=await peer.CallToolAsync("get_contribution",new Dictionary<string,object?>{{"id",foreign}});
-    Require(detail.Content.OfType<TextContentBlock>().Single().Text.Contains("\"disputed\":true"),"Dispute lost");
+    Require(detail.Content.OfType<TextContentBlock>().Single().Text is {} view && view.Contains("\"disputed\":true") && view.Contains("\"imported\":true") && !view.Contains("\"imported\":false"),"Dispute or origin lost");
 }
 Require(tools.All(t=>exercised.Contains(t.Name)),"Tool missing a client test");
-Console.WriteLine("Acceptance passed");
+Console.WriteLine(available.Count==0?"Offline checks passed. Full acceptance requires Inventor.":"Acceptance passed");
+if(available.Count==0) return;
 async Task Measure(string tool,object input)
 {
     await Call(tool,input);

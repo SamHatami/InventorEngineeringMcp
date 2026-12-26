@@ -5,12 +5,21 @@ using System.Text.RegularExpressions;
 
 record LiveRequest(string Operation, string File="", string Parameter="", int Mm=0, string Ticket="");
 
+// Lets a client that stopped waiting learn how the edit ended. Refused tickets never replace it.
+record EditOutcome(string Operation,string Outcome,DateTime CompletedUtc)
+{
+    internal static EditOutcome? Next(EditOutcome? last,string operation,string outcome)=>
+        operation is "apply" or "apply_linked" && outcome is "ok" or "inspect_before_retry" or "session_lost"
+            ? new(operation,outcome,DateTime.UtcNow) : last;
+}
+
 sealed class LiveBroker(AutodeskSession session, string root, bool writes, int pid, Func<LiveRequest,object>? linked)
 {
     record Snapshot(DateTime Saved,string Expression,double ModelValue);
     record Plan(LiveRequest Request, Snapshot Before, DateTime Expires,string Ticket);
     Plan? pending;
     bool uncertain;
+    EditOutcome? lastEdit;
 
     public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,object>? linked=null,Func<string?>? next=null,bool managed=false)
     {
@@ -19,6 +28,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             throw new ArgumentException("Select a dedicated local folder");
         for(var dir=new DirectoryInfo(root);dir!=null;dir=dir.Parent)
             if(dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new ArgumentException("Linked folder");
+        using var running=new Mutex(false,LiveTools.RunningName(LiveTools.Pipe));
         using var pipe=new NamedPipeServerStream(LiveTools.Pipe,PipeDirection.InOut,1,
             PipeTransmissionMode.Byte,PipeOptions.CurrentUserOnly|PipeOptions.Asynchronous|PipeOptions.FirstPipeInstance);
         using var session=new AutodeskSession(pid);
@@ -66,17 +76,20 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
                 var line=await input.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(4));
                 if(line is null) continue;
                 var request=JsonSerializer.Deserialize<LiveRequest>(line)!;
-                string result;
+                var active=broker;
+                string result,outcome="ok";
                 try
                 {
                     await gate.WaitAsync();
+                    active=broker;
                     object value;
-                    try { value=await broker.Execute(request); }
+                    try { value=await active.Execute(request); }
                     finally { gate.Release(); }
                     result=JsonSerializer.Serialize(new {ok=true,build=AutodeskSession.Build,value});
                 }
-                catch(Rejected e) { result=Error(broker.uncertain?"inspect_before_retry":e.Message); }
-                catch(Exception) { stop=true; result=Error(broker.uncertain?"inspect_before_retry":"session_lost"); }
+                catch(Rejected e) { result=Error(outcome=active.uncertain?"inspect_before_retry":e.Message); }
+                catch(Exception) { stop=true; result=Error(outcome=active.uncertain?"inspect_before_retry":"session_lost"); }
+                active.lastEdit=EditOutcome.Next(active.lastEdit,request.Operation,outcome);
                 await output.WriteLineAsync(result).WaitAsync(TimeSpan.FromSeconds(5));
                 await input.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
             }
@@ -110,7 +123,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
     async Task<object> Execute(LiveRequest r)
     {
         session.CheckHost();
-        if(r.Operation=="status") return new {pid,linkedCopies=linked!=null,linkedFiles=linked==null?null:Directory.GetFiles(root).Select(Path.GetFileName).ToArray(), tools=session.Tools, writes=writes&&!uncertain,
+        if(r.Operation=="status") return new {pid,linkedCopies=linked!=null,linkedFiles=linked==null?null:Directory.GetFiles(root).Select(Path.GetFileName).ToArray(), tools=session.Tools, writes=writes&&!uncertain,lastEdit,
             files=(await Pages("get_all_open_documents","documents")).Select(x=>(string?)x!["fullFileName"])
                 .Where(x=>x!=null && string.Equals(Path.GetDirectoryName(x),root,StringComparison.OrdinalIgnoreCase))
                 .Select(x=>Path.GetFileName(x)).ToArray()};
