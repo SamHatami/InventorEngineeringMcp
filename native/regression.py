@@ -24,6 +24,11 @@ parser.add_argument('--benchmark-repeats',type=int,choices=range(1,11))
 args = parser.parse_args()
 if not __debug__ or not exe.is_file():
     raise RuntimeError('Requires Python assertions and Inventor 2027')
+if not args.paired_batch and not args.benchmark_repeats and args.case in (None,'standard'):
+    artifacts=native.parent/'artifacts'
+    binaries=[artifacts/name/'InventorEngineeringMcp.dll' for name in ('linked','server')]
+    if len({hashlib.sha256(p.read_bytes()).digest() for p in binaries})!=1:
+        raise RuntimeError('Publish matching linked and standard server builds before launching Inventor')
 root = Path(tempfile.mkdtemp(dir=args.scratch.resolve()))
 print('Run directory', root, flush=True)
 results = []
@@ -138,6 +143,11 @@ if args.include_host_loss:
     run('interrupt',private)
     assert hashes(private/'input')==originals
     run('resume',private)
+    pending=private/'input'/(private/'run.txt').read_text()
+    assert pending.parent==private/'input' and pending.name.startswith('run-')
+    sp.run([sys.executable,'-X','utf8','-u',native/'managed.py',private,pending],check=True,timeout=300)
+    idle()
+    assert hashes(private/'input')==originals
     assert hashes(args.source)==baseline
 if args.paired_batch or args.benchmark_repeats:
     import shutil

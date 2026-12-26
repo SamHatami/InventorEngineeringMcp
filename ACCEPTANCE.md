@@ -1,3 +1,26 @@
+# v1.0.0 · 2026-12-26
+
+[Live results](evidence/2027-2-v10.json) on Windows with Inventor Professional 2027.2 build 31.20.33400.0. The installed Release build passed all 25 SDK tool checks including the new inspection command, history exchange and recovery rejection tests. The C# reviewer reported zero compilation errors and zero findings for DocumentSet.cs and ManagedHost.cs.
+
+## Representative projects
+
+The [managed operator](LINKED.md) opened isolated copies of two existing Sovelia Tank integration outputs. Each project was inspected twice through MCP. An independent COM client reopened the drawing and compared file, occurrence, sheet, view, dimension and detached dimension counts. All 48 original CAD files matched their input copies by SHA-256. The private CAD copies also stayed unchanged. Inspection produced no edit ticket.
+
+| Project | IPT files | Placements | Sheets | Views | Dimensions | Session |
+|---|---:|---:|---:|---:|---:|---:|
+| Horizontal vessel | 19 | 19 | 7 | 16 | 25 | 25.23 s |
+| Vertical vessel | 25 | 34 | 7 | 20 | 33 | 24.20 s |
+
+Both inventories reported zero detached or overridden dimensions, stale views, dirty documents or documents requiring updates. Drawing updates were enabled. These are generated engineering projects. The tests did not certify their designs, validate annotations visually or edit customer files. Counts alone cannot establish manufacturing suitability.
+
+## Lifecycle and edits
+
+A third managed host completed two separately authorized copies of the two-state benchmark in 46.85 s. Each changed the leg from 1030 to 1100 mm, checked drawing projections, both BOM views and state volumes, saved, closed and reopened. The second job preserved the first output. Managed times include operator startup, SDK clients, checks and shutdown.
+
+The 13-stage regression covered standard, flat, nested, shared-path and multi-state work, including merged rows and managed failure. After intentional host loss at the copied IPT save checkpoint, both the PID-based operator and a separate managed host recovered from the same incomplete run. The latter took 24.94 s. Both used fresh copies and tickets. The failed run and its sources remained unchanged. The first standard broker test used the older installed server and failed on the new tool name. The runner now checks the server hashes before startup. The standard case passed separately with matching binaries. The evidence retains the failed attempt separately. Across the accepted runs 16 hosts exited normally and only the deliberate interruption returned a nonzero exit code. No Inventor Application Error 1000 events were found for the test window.
+
+Reproduce with the [native worker instructions](native/README.md). Local provisional receipt C-2e9706693168441a9ff89ed3c3cdc014 records the managed project observations.
+
 # v0.9.0 · 2026-12-26
 
 The installed Release build passed the 24-tool SDK suite, evidence exchange and recovery rejection tests. Interop review of DocumentSet.cs returned zero compilation errors and zero findings. [Sanitized results](evidence/2027-2-v09.json) cover Windows and Inventor Professional 2027.2 build 31.20.33400.0.

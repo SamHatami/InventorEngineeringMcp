@@ -99,7 +99,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         }
     }
 
-    void InitializeModel()
+    void InitializeModel(bool requireCurrent=true)
     {
         Stage="initialize model context";
         var path=files.Where(f=>f.EndsWith(".iam",StringComparison.OrdinalIgnoreCase))
@@ -110,7 +110,7 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
         {
             app.SilentOperation=true;
             opened=app.Documents.Open(path,true);
-            Check(SamePath(opened.FullFileName,path) && !opened.RequiresUpdate && !opened.Dirty);
+            Check(SamePath(opened.FullFileName,path) && (!requireCurrent || (!opened.RequiresUpdate && !opened.Dirty)));
             var loaded=app.Documents.Cast<Document>().ToArray();
             Check(loaded.All(d=>Known(d.FullFileName)));
             CheckReferences(loaded);
@@ -381,6 +381,47 @@ sealed class DocumentSet(int pid,string[] files,string target,string drawing,str
                 Stage+=$" {kind} update={doc.RequiresUpdate} dirty={doc.Dirty}";
                 throw new InvalidDataException();
             }
+        }
+    }
+
+    public object InspectProject()
+    {
+        Attach();
+        InitializeModel(false);
+        Stage="project inspection";
+        bool silent=app.SilentOperation;
+        Document? opened=null;
+        try
+        {
+            app.SilentOperation=true;
+            opened=app.Documents.Open(drawing,true);
+            Check(SamePath(opened.FullFileName,drawing));
+            sheet=(DrawingDocument)opened;
+            docs=app.Documents.Cast<Document>().ToArray();
+            ValidateFiles(docs);
+            CheckReferences(docs);
+            var assemblies=docs.Where(d=>d.DocumentType==DocumentTypeEnum.kAssemblyDocumentObject && !IsMember(d))
+                .Select(d=>(AssemblyDocument)d).ToArray();
+            var root=assemblies.Single(a=>a.AllReferencedDocuments.Count==files.Length-2);
+            var sheets=sheet.Sheets.Cast<Sheet>().ToArray();
+            var views=sheets.SelectMany(s=>s.DrawingViews.Cast<DrawingView>()).ToArray();
+            var dimensions=sheets.SelectMany(s=>s.DrawingDimensions.Cast<DrawingDimension>()).ToArray();
+            var occurrences=root.ComponentDefinition.Occurrences;
+            return new
+            {
+                assemblies=assemblies.Length,parts=files.Length-assemblies.Length-1,
+                occurrences=occurrences.Count,leafOccurrences=occurrences.AllLeafOccurrences.Count,
+                sheets=sheets.Length,views=views.Length,dimensions=dimensions.Length,
+                detached=dimensions.Count(d=>!d.Attached),overridden=dimensions.Count(d=>d.ModelValueOverridden),
+                deferred=sheet.DrawingSettings.DeferUpdates,
+                staleViews=views.Count(v=>!v.IsUpdateComplete || !v.UpToDate),
+                dirty=docs.Count(d=>d.Dirty),requiresUpdate=docs.Count(d=>d.RequiresUpdate)
+            };
+        }
+        finally
+        {
+            try { Unload(opened); }
+            finally { app.SilentOperation=silent; }
         }
     }
 

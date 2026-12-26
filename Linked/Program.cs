@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 // Separate operator process. The stdio server has no interop reference.
+bool managed=args is ["--managed" or "--managed-recover",_];
+if(managed) args=[args[0]=="--managed"?"--batch":"--recover","0",args[1]];
 if(args is not ["--batch" or "--copy-and-save" or "--recover" or "--test-fail-after-part" or "--test-pause-after-part",var host,var directory]
     || !int.TryParse(host,out var pid))
     throw new ArgumentException("Expected --copy-and-save PID dedicated-local-folder or --recover PID incomplete-run");
@@ -53,6 +55,8 @@ LinkedJob Create(bool warm)
         File.Move(marker,Path.Combine(root,".ie-verified"));
     });
 }
+using var owner=managed?new ManagedHost():null;
+if(owner!=null) pid=owner.Start();
 var job=Create(false);
 Console.Error.WriteLine($"Private copies in {job.Root}");
 string? Next()
@@ -61,7 +65,7 @@ string? Next()
     job=Create(true);
     return job.Root;
 }
-await LiveBroker.Run(pid,job.Root,false,r=>job.Execute(r),args[0]=="--batch"?Next:null);
+await LiveBroker.Run(pid,job.Root,false,r=>job.Execute(r),args[0]=="--batch"?Next:null,managed);
 
 static string Manifest(IEnumerable<string> paths)
 {
@@ -96,6 +100,14 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
 
     public object Execute(LiveRequest request)
     {
+        if(request.Operation=="inspect_project")
+        {
+            if(consumed || pending!=null) throw new Rejected("read_only");
+            var snapshot=Fingerprint();
+            var report=Run(request,null);
+            if(snapshot!=Fingerprint()) throw new Rejected("stale");
+            return report;
+        }
         if(request.Operation=="apply_linked")
         {
             var plan=pending;
@@ -133,7 +145,8 @@ sealed class LinkedJob(int pid,string root,string[] files,bool fault,bool pause,
             var set=new DocumentSet(pid,files,Path.Combine(root,input.File),Model(".idw"),input.Parameter,fault,pause);
             try
             {
-                if(plan==null)
+                if(input.Operation=="inspect_project") result=set.InspectProject();
+                else if(plan==null)
                 {
                     result=set.Preview(!initialized,out startupMs);
                     initialized=true;

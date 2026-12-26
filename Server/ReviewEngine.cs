@@ -11,7 +11,7 @@ internal static class ReviewEngine
     {
         var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
         string[] names = ["System.Private.CoreLib","System.Runtime","mscorlib","System.Collections","System.Linq",
-            "System.Text.RegularExpressions","System.Security.Cryptography","System.Threading.Thread","System.Diagnostics.Process","System.ComponentModel.Primitives",
+            "System.Text.RegularExpressions","System.Security.Cryptography","System.Threading.Thread","System.Diagnostics.Process","System.Diagnostics.FileVersionInfo","System.Console","System.ComponentModel.Primitives",
             "System.Runtime.InteropServices","netstandard"];
         return names.Select(name => MetadataReference.CreateFromFile(Path.Combine(runtime,name+".dll"))).ToArray();
     }

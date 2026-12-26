@@ -28,6 +28,10 @@ internal sealed class LiveTools(ContributionStore store)
     [Description("Only after user authorization of the exact preview. Consume ticket once, edit, update and verify in memory. Never retry a failed or uncertain write. Inspect in Inventor.")]
     public Task<string> Apply(string ticket)=>Send(new("apply",Ticket:ticket));
 
+    [McpServerTool(Name="inspect_linked_project",ReadOnly=true)]
+    [Description("Inspect a trusted private copy before preview. Check reference closure and report assembly, drawing and health counts without saving. No edit permission or ticket is granted.")]
+    public Task<string> Project()=>Send(new("inspect_project"));
+
     [McpServerTool(Name="preview_linked_change",Destructive=false)]
     [Description("In a dedicated linked copy broker, open the private IDW/IAM/IPT set, measure a driving length and preview the bottom-up save order, per-state structured and parts-only BOMs for multi-state models and drawing dimensions. Provide the IPT leaf name, parameter and positive whole mm. No source saves.")]
     public Task<string> PreviewLinked(string file,string parameter,int mm)=>Send(new("preview_linked",file,parameter,mm));
@@ -83,7 +87,7 @@ record Observation(Guid Id,DateTimeOffset Utc,string Operation,string Outcome,st
     {
         if(Id==Guid.Empty || Utc==default || Utc.Offset!=TimeSpan.Zero || Utc>DateTimeOffset.UtcNow.AddMinutes(5) ||
            Milliseconds is <0 or >3600000 || Build is not (null or AutodeskSession.Build) ||
-           Operation is not ("status" or "inspect" or "preview" or "apply" or "preview_linked" or "apply_linked") ||
+           Operation is not ("status" or "inspect_project" or "inspect" or "preview" or "apply" or "preview_linked" or "apply_linked") ||
            Outcome is not ("ok" or "invalid_input" or "unsafe_parameter" or "unsafe_part" or "incomplete"
                or "protocol_error" or "adapter_error" or "native_failure" or "unsupported" or "read_only"
                or "linked_failed" or "wrong_document" or "outside_scope" or "not_open" or "stale" or "expired" or "unchanged"

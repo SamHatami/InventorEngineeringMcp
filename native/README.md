@@ -9,3 +9,9 @@ pwsh -NoProfile -STA -File native/Test-InventorContracts.ps1 -Year 2026 -Scratch
 ```
 
 The example only compiles. After ownership checks, run without the final switch for native observations. Repeat for 2027 separately. Compare the output against each recorded result including the reopened contents. Exit status alone does not establish a match. Record version, build, template, exact revision and failures. Inspect retained files before cleanup. Restore the shared lease when the verified private process has exited.
+
+## Managed operator acceptance
+
+Prepare a dedicated local scratch directory with three subfolders. M9-HX-201 and M9-PX-101 contain the flat CAD file sets from the generated horizontal and vertical Tank examples. Each must contain exactly one IAM, one IDW and all local IPTs. The benchmark subfolder contains the unmerged two-state input prepared by the multi case in regression.py. Copy only top-level CAD files. Never distribute models or raw logs.
+
+Within a reserved exclusive Windows worker run `python -X utf8 -u native/managed.py <scratch>` with pywin32 and assertions enabled. Start without Inventor running. The linked operator starts a fresh process for each project and one for the two edits. Require three PASS lines, clean shutdown messages and successful exit. Only the test harness uses Python. To check managed recovery, run the full [linked regression](../LINKED.md) with the explicit host-loss option under the same safeguards in a separate worker run. Its managed recovery record lives below host-loss in a separate results.json. The 13 entries in the outer results file exclude that extra process.

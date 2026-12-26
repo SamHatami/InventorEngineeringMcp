@@ -65,6 +65,17 @@ if (args is [_, "--live",var phase,_])
     }
     var status=await Live("live_status",new {});
     Require(status.GetProperty("tools").GetArrayLength()>=46,"catalogue incomplete");
+    if(phase=="project")
+    {
+        Require(status.GetProperty("linkedCopies").GetBoolean(),"Expected a linked broker");
+        var first=await Live("inspect_linked_project",new {});
+        Console.WriteLine(first.GetRawText());
+        var second=await Live("inspect_linked_project",new {});
+        foreach(var key in new[]{"assemblies","parts","occurrences","leafOccurrences","sheets","views","dimensions"})
+            Require(first.GetProperty(key).GetInt32()==second.GetProperty(key).GetInt32(),"Inconsistent inventory");
+        await Live("apply_linked_change",new {ticket="no-ticket"},"invalid_ticket");
+        return;
+    }
     var warm=phase=="warm";
     if(warm) phase="multi";
     if(phase is "branch" or "linked" or "nested" or "fault" or "multi" or "merged" or "interrupt")
@@ -91,6 +102,7 @@ if (args is [_, "--live",var phase,_])
         Console.WriteLine($"Initialization ms {first.GetProperty("startupMs")}");
         Require(first.GetProperty("startupMs").GetInt64()>0 != warm,"Missing model initialization");
         Require(first.GetProperty("output").GetString()==copy,"Unexpected private directory");
+        await Live("inspect_linked_project",new {},"read_only");
         var tempFile=Path.Combine(copy,target.file);
         File.SetLastWriteTimeUtc(tempFile,File.GetLastWriteTimeUtc(tempFile).AddSeconds(-15));
         await Live("apply_linked_change",new {ticket=first.GetProperty("Ticket").GetString()},"stale");
@@ -178,6 +190,7 @@ if (args is [_, "--live",var phase,_])
     }
     var file="Test.ipt";
     var edit=new {file,parameter="ProbeLength",mm=25};
+    await Live("inspect_linked_project",new {},"read_only");
     await Live("inspect_live_document",new {file="../Test.ipt"},"invalid_input");
     if(phase=="assembly")
     {
@@ -217,7 +230,7 @@ if(args is [_, "--imported",_])
     return;
 }
 foreach(var (name,payload) in new (string,object)[]{
-    ("live_status",new {}),("inspect_live_document",new {file="Test.ipt"}),
+    ("inspect_linked_project",new {}),("live_status",new {}),("inspect_live_document",new {file="Test.ipt"}),
     ("preview_parameter_change",new {file="Test.ipt",parameter="ProbeLength",mm=12}),
     ("preview_linked_change",new {file="Test.ipt",parameter="d0",mm=12}),
     ("apply_linked_change",new {ticket="invalid"}),

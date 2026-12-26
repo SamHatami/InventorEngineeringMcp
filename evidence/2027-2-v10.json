@@ -1,0 +1,173 @@
+{
+  "build": "31.20.33400.0",
+  "managed": [
+    {
+      "case": "horizontal",
+      "seconds": 25.23,
+      "exitCode": 0,
+      "inventory": {
+        "assemblies": 1,
+        "parts": 19,
+        "occurrences": 19,
+        "leafOccurrences": 19,
+        "sheets": 7,
+        "views": 16,
+        "dimensions": 25,
+        "detached": 0,
+        "overridden": 0,
+        "deferred": false,
+        "staleViews": 0,
+        "dirty": 0,
+        "requiresUpdate": 0
+      }
+    },
+    {
+      "case": "vertical",
+      "seconds": 24.2,
+      "exitCode": 0,
+      "inventory": {
+        "assemblies": 1,
+        "parts": 25,
+        "occurrences": 34,
+        "leafOccurrences": 34,
+        "sheets": 7,
+        "views": 20,
+        "dimensions": 33,
+        "detached": 0,
+        "overridden": 0,
+        "deferred": false,
+        "staleViews": 0,
+        "dirty": 0,
+        "requiresUpdate": 0
+      }
+    },
+    {
+      "case": "edit",
+      "seconds": 46.85,
+      "exitCode": 0,
+      "inventory": {}
+    }
+  ],
+  "suite": [
+    {
+      "case": "interrupt",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 26.52
+    },
+    {
+      "case": "interrupt",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 1,
+      "expectedLoss": true,
+      "seconds": 25.8
+    },
+    {
+      "case": "resume",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 37.82
+    },
+    {
+      "case": "branch",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 33.49
+    },
+    {
+      "case": "branch",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 36.48
+    },
+    {
+      "case": "merged",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 32.92
+    },
+    {
+      "case": "merged",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 42.56
+    },
+    {
+      "case": "multi",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 28.95
+    },
+    {
+      "case": "multi",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.69
+    },
+    {
+      "case": "nested",
+      "stage": "prepare",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 26.36
+    },
+    {
+      "case": "nested",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 41.35
+    },
+    {
+      "case": "flat",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 35.88
+    },
+    {
+      "case": "standard",
+      "stage": "verify",
+      "passed": true,
+      "exitCode": 0,
+      "expectedLoss": false,
+      "seconds": 38.77
+    }
+  ],
+  "recovery": [
+    {
+      "case": "recovery",
+      "seconds": 24.94,
+      "exitCode": 0,
+      "inventory": {}
+    }
+  ],
+  "excludedStandardAttempt": {
+    "case": "standard",
+    "stage": "verify",
+    "passed": false,
+    "exitCode": 0,
+    "expectedLoss": false,
+    "seconds": 30.93
+  }
+}

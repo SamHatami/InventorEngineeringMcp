@@ -12,7 +12,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
     Plan? pending;
     bool uncertain;
 
-    public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,object>? linked=null,Func<string?>? next=null)
+    public static async Task Run(int pid,string directory,bool writes,Func<LiveRequest,object>? linked=null,Func<string?>? next=null,bool managed=false)
     {
         var root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         if(!Directory.Exists(root) || root.StartsWith(@"\\") || Path.GetPathRoot(root)==root)
@@ -55,7 +55,9 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             });
         while(!done.IsCancellationRequested)
         {
-            try { await pipe.WaitForConnectionAsync(done.Token); } catch(OperationCanceledException) { break; }
+            using var idle=CancellationTokenSource.CreateLinkedTokenSource(done.Token);
+            if(managed) idle.CancelAfter(TimeSpan.FromMinutes(10));
+            try { await pipe.WaitForConnectionAsync(idle.Token); } catch(OperationCanceledException) { break; }
             bool stop=false;
             try
             {
@@ -80,7 +82,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             }
             catch(Exception e) when(e is IOException or TimeoutException or JsonException) {}
             finally { pipe.Disconnect(); }
-            if(stop) break;
+            if(stop) { if(managed) throw new InvalidOperationException("Lost managed session"); break; }
         }
     }
 
@@ -112,7 +114,7 @@ sealed class LiveBroker(AutodeskSession session, string root, bool writes, int p
             files=(await Pages("get_all_open_documents","documents")).Select(x=>(string?)x!["fullFileName"])
                 .Where(x=>x!=null && string.Equals(Path.GetDirectoryName(x),root,StringComparison.OrdinalIgnoreCase))
                 .Select(x=>Path.GetFileName(x)).ToArray()};
-        if(r.Operation is "preview_linked" or "apply_linked")
+        if(r.Operation is "inspect_project" or "preview_linked" or "apply_linked")
             return linked?.Invoke(r) ?? throw new Rejected("read_only");
         if(uncertain && r.Operation is "apply" or "preview") throw new Rejected("inspect_before_retry");
         if(r.Operation=="apply")

@@ -1,4 +1,4 @@
-# Linked model changes in v0.9
+# Linked model changes in v1.0
 
 Use this operator when one feature-driving length must change in a **private copy** of an Inventor project with a single top-level assembly. It checks the part, assembly and projected drawing before saving. For in-memory work on an already open document, use the [standard broker](LIVE.md).
 
@@ -26,6 +26,22 @@ dotnet artifacts/linked/Linked.dll --copy-and-save $ownedPid $source
 ```
 
 Startup creates a fresh run directory inside the supplied folder and copies the CAD files. Wait for Ready. The operator owns the Autodesk adapter. Its C# STA worker attaches to the verified process through COM for the linked operation. The ordinary MCP process only sends requests and stores observations. Production uses no Python or iLogic tool.
+
+## Managed private sessions
+
+For automated startup, leave Inventor closed. Reserve the site licence and exclusive worker first. Use a signed-in workstation and trusted disposable inputs as above. The operator owns the new process. No MCP request can start or terminate Inventor.
+
+```powershell
+dotnet artifacts/linked/Linked.dll --managed $source
+```
+
+Wait for the private path and Ready PID. The operator checks the installed build, the process handle and executable, the COM window PID, [Ready](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Application_Ready.htm) and zero documents. Use the batch commands below. A stop command, closed stdin or ten minutes waiting for a client ends the managed session. An active COM operation has to finish. Keep the site watchdog. The operator calls [Quit](https://help.autodesk.com/cloudhelp/2027/ENU/Inventor-API/files/Application_Quit.htm) only after confirming its own empty session. Check for the clean exit message and process exit code zero. If ownership or emptiness cannot be verified, inspect the reported PID. Never kill by name. Release the site reservation when safe.
+
+For a pending run use `dotnet artifacts/linked/Linked.dll --managed-recover $incompleteRun`. This checks the source manifest before launching a fresh host. A new preview and authorization are required. The PID-based commands still leave shutdown to the host owner.
+
+### Inspect before editing
+
+Call `inspect_linked_project` with `{}` after live_status and before preview. It reads a private set, checks local reference closure, counts files, occurrences, drawing sheets, views and dimensions, and reports dirty documents, required updates, deferred updates, stale views and detached or overridden dimensions. It checks the copy fingerprint again after closing without saving. These are point-in-time observations. Investigate health flags and review drawing content separately. The tool neither grants an edit ticket nor validates engineering design. The pending marker remains on inspection-only copies. After a preview or consumed write the inspection is refused to protect the active plan.
 
 ## Reuse a host for independent variants
 
