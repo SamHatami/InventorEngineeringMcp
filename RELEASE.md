@@ -69,6 +69,10 @@ Finish current work. Close the clients and brokers you own. Back up the entire c
 
 For rollback close these processes, restore the previous registration, hook and skill, and use the matching database backup in a separate directory. Keep newer evidence for manual reconciliation. For removal use ./Install-Codex.ps1 -Remove and codex mcp remove inventor-engineering. This leaves evidence in place.
 
+## Team evidence in source builds
+
+The original 1.0.0 release uses manual evidence transfer. See [automatic team evidence](README.md#automatic-team-evidence) for the updated source build, optional GitHub CLI access and offline mode. The local setup connection test skips both imports and network checks.
+
 ## Scope
 
 Read [validation](ACCEPTANCE.md), [workflow](WORKFLOW.md), [team sharing](team/README.md) and [terms](LICENSE.md). Keyword reminders cannot detect every task. Repository gates and the consultation history complement client instructions. The history proves local linkage, not identity or coverage of unseen work. Snippet references may be incomplete. Compile the actual project and confirm persistent effects in the appropriate Inventor host.

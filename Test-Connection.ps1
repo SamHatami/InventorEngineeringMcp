@@ -2,6 +2,7 @@
 # Local smoke test. Never launches Inventor or writes a contribution.
 $ErrorActionPreference = 'Stop'
 $start = [Diagnostics.ProcessStartInfo]::new('dotnet')
+$start.Environment['INVENTOR_ENGINEERING_SYNC'] = 'off'
 $start.ArgumentList.Add((Join-Path $PSScriptRoot 'artifacts/server/InventorEngineeringMcp.dll'))
 $start.UseShellExecute = $false
 $start.RedirectStandardInput = $start.RedirectStandardOutput = $start.RedirectStandardError = $true

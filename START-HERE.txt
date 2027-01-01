@@ -10,6 +10,13 @@ Double-click Setup-Codex.cmd. Restart Codex, review the Inventor hook
 under /hooks and ask in a new chat "Run inventor_versions".
 Keep this folder in place.
 
+TEAM EVIDENCE
+This build includes provisional team evidence. For automatic updates,
+install GitHub CLI in Program Files and sign in with repository read
+access. Check teamSync in consult_inventor. To prevent network access,
+set INVENTOR_ENGINEERING_SYNC=bundled before starting the client.
+Local findings are never uploaded automatically.
+
 MANUAL SETUP FOR A LOCAL MCP CLIENT
 Choose Local or stdio. Name it inventor-engineering.
 For Command, browse to artifacts\server\InventorEngineeringMcp.exe

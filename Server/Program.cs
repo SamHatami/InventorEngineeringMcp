@@ -26,6 +26,8 @@ var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Services.AddSingleton<Catalog>();
 builder.Services.AddSingleton<ContributionStore>();
+builder.Services.AddSingleton<TeamSync>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<TeamSync>());
 builder.Services.AddSingleton<Consultation>();
 builder.Services.AddMcpServer(options => options.ServerInstructions = Procedure.Instructions)
     .WithStdioServerTransport()

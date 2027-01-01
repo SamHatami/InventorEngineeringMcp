@@ -2,7 +2,7 @@ using ModelContextProtocol;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-internal sealed class Consultation(Catalog catalog, ContributionStore store)
+internal sealed class Consultation(Catalog catalog, ContributionStore store, TeamSync sync)
 {
     private static readonly (string Pattern,string Ids)[] Topics =
     [
@@ -82,6 +82,7 @@ internal sealed class Consultation(Catalog catalog, ContributionStore store)
             consultationId=store.Track("consult",year),
             targetYear = year,
             guidance = ids.Select(catalog.Search),
+            teamSync = sync.Summary(),
             provisional = store.Related(task,ids),
             next = Procedure.Instructions
         });

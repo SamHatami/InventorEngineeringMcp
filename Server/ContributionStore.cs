@@ -6,6 +6,13 @@ using System.Text.RegularExpressions;
 internal sealed partial class ContributionStore
 {
     private readonly string connectionString;
+    // A snapshot uses its own store instance so other tool calls never join its transaction.
+    private readonly SqliteTransaction? batch;
+    private ContributionStore(string connectionString, SqliteTransaction batch)
+    {
+        this.connectionString = connectionString;
+        this.batch = batch;
+    }
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public ContributionStore()
@@ -29,6 +36,10 @@ internal sealed partial class ContributionStore
               payload TEXT NOT NULL, created TEXT NOT NULL, schema_version INTEGER NOT NULL DEFAULT 1
             );
             CREATE INDEX IF NOT EXISTS by_target ON records(target);
+            CREATE TABLE IF NOT EXISTS team_receipts(
+              source TEXT PRIMARY KEY, local TEXT NOT NULL REFERENCES records(id), fingerprint TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS team_local ON team_receipts(local);
             """;
         command.ExecuteNonQuery();
         AddImportedColumn(db);
@@ -64,10 +75,10 @@ internal sealed partial class ContributionStore
         var payload = JsonSerializer.Serialize(data,Json);
         var key = JsonSerializer.Serialize(new[]{category, Normalize(api),version,target,
             runId is null ? payload : Normalize(runId)});
-        using var db = Open();
-        using var transaction = db.BeginTransaction();
-        using var cmd = db.CreateCommand();
-        cmd.Transaction = transaction;
+        using var owned = batch is null ? Open() : null;
+        using var transaction = owned?.BeginTransaction();
+        using var cmd = (owned ?? batch!.Connection!).CreateCommand();
+        cmd.Transaction = batch ?? transaction;
         cmd.CommandText = """
             INSERT INTO records(id,category,api,version,status,target,identity,payload,created,imported)
             VALUES($id,$category,$api,$version,$status,$target,$key,$payload,$time,$imported)
@@ -95,7 +106,7 @@ internal sealed partial class ContributionStore
             if (row.GetString(1) != payload)
                 throw new McpException("Run ID already has different evidence. Inspect the original record.");
         }
-        transaction.Commit();
+        transaction?.Commit();
         return JsonSerializer.Serialize(new { id,category,status,version,target,duplicate,imported=origin,review="local, unreviewed" });
     }
 
@@ -115,8 +126,9 @@ internal sealed partial class ContributionStore
 
     internal bool Exists(string id)
     {
-        using var db = Open();
-        using var cmd = db.CreateCommand();
+        using var owned = batch is null ? Open() : null;
+        using var cmd = (owned ?? batch!.Connection!).CreateCommand();
+        cmd.Transaction = batch;
         cmd.CommandText = "SELECT 1 FROM records WHERE id=$id AND category <> 'validation'";
         cmd.Parameters.AddWithValue("$id",id);
         return cmd.ExecuteScalar() is not null;

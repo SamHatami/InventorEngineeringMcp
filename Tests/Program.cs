@@ -12,6 +12,9 @@ var server = args.Length > 0 ? Path.GetFullPath(args[0]) :
 if (!File.Exists(server)) throw new FileNotFoundException(server);
 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 using var sandbox = new TestStore();
+// Acceptance must never require network access or use the operator's GitHub credentials.
+Environment.SetEnvironmentVariable("INVENTOR_ENGINEERING_SYNC","bundled");
+if (args.Length<=1 || offline) await TeamSyncTests.Run(sandbox.Path);
 if(args.Length<=1 || offline) { AuditTests.Run(sandbox.Path); await HostFreeTests.Run(sandbox.Path); }
 var readback = args is [_, "--readback", _, _];
 var folder = args is [_, "--live",_,var home] ? home : args is [_, "--imported",var dest] ? dest : readback ? Path.GetFullPath(args[2]) : sandbox.Path;
