@@ -1,7 +1,8 @@
-Inventor Engineering MCP for Windows x64
+Inventor Engineering MCP 1.1.0 for Windows x64
 
 This server runs locally. No URL, port or API key is required.
 Extract the whole ZIP to a permanent folder before starting.
+If upgrading, read Upgrade and recovery in RELEASE.md first.
 Install the Windows x64 .NET Runtime 10 if needed.
 https://dotnet.microsoft.com/en-us/download/dotnet/10.0
 
@@ -12,8 +13,9 @@ Keep this folder in place.
 
 TEAM EVIDENCE
 This build includes provisional team evidence. For automatic updates,
-install GitHub CLI in Program Files and sign in with repository read
-access. Check teamSync in consult_inventor. To prevent network access,
+install GitHub CLI in Program Files and run gh auth login with repository
+read access. Ask your agent to run consult_inventor for UndoTransaction.
+Check teamSync for current and at least 32 packets. To prevent network access,
 set INVENTOR_ENGINEERING_SYNC=bundled before starting the client.
 Local findings are never uploaded automatically.
 

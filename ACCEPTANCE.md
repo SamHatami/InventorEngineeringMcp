@@ -2,10 +2,11 @@
 
 The checks below describe the tested configurations and their limits. The [operating guide](WORKFLOW.md) explains how to repeat a review.
 
-## Installed build
+## Server and diagnostic checks
 
 - All 35 tools passed the stdio SDK suite, including negative cases. Evidence exchange, recovery rejection, hook filtering and separate inboxes were checked. These tests exercise client behaviour under controlled inputs. They cannot establish compliance by every agent.
-- [Diagnostic scorecard](evidence/diagnostic-quality.json) covers 31 positive and 31 negative cases for each of the 2026 and 2027 interops. Every expected rule fired, no control produced a finding and every finding included a source link. All 124 test calls were linked to consultations. The isolated database contained neither the prompt marker nor the sample class declaration.
+- The [1.1.0 diagnostic scorecard](evidence/diagnostic-quality.json) covers 35 positive and 35 negative cases for each of the 2026 and 2027 interops. Every expected rule fired, no control produced a finding and every finding included a source link. All 140 test calls were linked to consultations. The isolated database contained neither the prompt marker nor the sample class declaration.
+- The sync checks covered an older snapshot catching up from 28 to 32 records, an offline restart, duplicate replay, rejection of broken links and retention of local authorship. Imported evidence remains provisional. The project and live CAD measurements below describe separate experiments on the stated builds.
 - The API index reads the selected Autodesk installation at runtime. All 32 API practice links matched the intended member and policy in both years. The two local XML files supplied 32,493 and 33,138 member summaries respectively, including enum entries. These are vendor descriptions. The [API checks](knowledge/api-practices.md) and [diagnostic guidance](knowledge/diagnostics.md) are separate engineering policy. See [the underlying rules](knowledge/best-practices.md).
 - All [50 comparisons](knowledge/measurements.json) passed independent value checks on Windows with Inventor Professional 2027.2 build 31.20.33400.0. The installed tool returned matching sample sets and medians for every row. The [benchmark boundaries](WORKFLOW.md#performance) matter when estimating add-in performance. No live 2026 benchmark is implied.
 

@@ -2,10 +2,10 @@
 
 **Local Windows MCP server.** Select **stdio** in your client. The client launches the server when needed. There is no HTTP address.
 
-For [automatic team evidence](#automatic-team-evidence) use a [source build](#build-from-source) or an updated team package. The 1.0.0 ZIP below supports manual imports.
+The **1.1.0 Windows Setup ZIP** includes 28 provisional findings and four validations for offline use. For [automatic updates](#automatic-team-evidence), sign in to GitHub CLI with read access to this private repository.
 
 1. Install the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
-2. [Download the Windows Setup ZIP](https://github.com/SamHatami/InventorEngineeringMcp/releases/download/v1.0.0/InventorEngineeringMcp-1.0.0-Windows-Setup.zip) and extract it to a permanent folder.
+2. [Download the Windows Setup ZIP](https://github.com/SamHatami/InventorEngineeringMcp/releases/download/v1.1.0/InventorEngineeringMcp-1.1.0-Windows-Setup.zip) and extract it to a permanent folder. If upgrading, follow the [upgrade instructions](RELEASE.md#upgrade-and-recovery).
 3. **Codex** users with the CLI and PowerShell 7.5+ can double-click `Setup-Codex.cmd`. For **manual setup**, select `artifacts\server\InventorEngineeringMcp.exe` as the command and leave arguments empty.
 4. Restart your client and ask it to run `inventor_versions`. Inventor can stay closed for code review.
 
@@ -73,7 +73,7 @@ Clients under the same Windows account share `%LOCALAPPDATA%\InventorEngineering
 
 ## Automatic team evidence
 
-Use a build containing this feature. The original 1.0.0 ZIP predates sync. Build from `main` using the commands above and restart your client once. Distribute the resulting build only to authorized teammates. It includes the provisional evidence in `team/` for immediate offline use.
+Install 1.1.0 and restart your client once. Distribute the package only to authorized teammates. The server loads the bundled evidence before the first consultation and preserves your local reports.
 
 For ongoing updates install [GitHub CLI](https://cli.github.com/) in its standard Windows location and sign in to github.com with repository read access (`gh auth login`). The server reads this repository's `main:team` in the background on startup and every 30 minutes. Failed checks retry after five minutes. No agent action, Git checkout or Inventor session is needed for subsequent evidence updates. The fixed query sends no inbox data, prompts or code. Local reports still require explicit [Git review](team/README.md) to share.
 
