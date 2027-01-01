@@ -67,7 +67,17 @@ Call `consult_inventor` with `{"task":"Save2 dependent files","year":2027}`. Che
 
 Search with `find_similar_findings` using `{"query":"Save2"}`. Use `report_finding` for a new observation or hypothesis, `submit_benchmark` for paired timings, `propose_best_practice` for sourced recommendations or `submit_validation` for a confirmation, challenge or inconclusive result. Keep the receipt. Exact retries reuse it. Review with `list_contributions` (offset in rows) and `get_contribution` (id).
 
-Clients under the same Windows account share `%LOCALAPPDATA%\InventorEngineeringMcp\contributions.db`. Set INVENTOR_ENGINEERING_HOME to override the directory. Sanitize inputs yourself. The database contains plaintext and basic input checks cannot detect every secret. No automatic synchronization or promotion occurs. Reviewed changes go through Git and require republishing and restarting the server.
+Clients under the same Windows account share `%LOCALAPPDATA%\InventorEngineeringMcp\contributions.db`. Set INVENTOR_ENGINEERING_HOME to override the directory. Sanitize inputs yourself. The database contains plaintext and basic input checks cannot detect every secret.
+
+## Automatic team evidence
+
+Use a build containing this feature. The original 1.0.0 ZIP predates sync. Build from `main` using the commands above and restart your client once. Distribute the resulting build only to authorized teammates. It includes the provisional evidence in `team/` for immediate offline use.
+
+For ongoing updates install [GitHub CLI](https://cli.github.com/) in its standard Windows location and sign in to github.com with repository read access (`gh auth login`). The server reads this repository's `main:team` in the background on startup and every 30 minutes. Failed checks retry after five minutes. No agent action, Git checkout or Inventor session is needed for subsequent evidence updates. The fixed query sends no inbox data, prompts or code. Local reports still require explicit [Git review](team/README.md) to share.
+
+Ask any client to call `consult_inventor` for `UndoTransaction`. Look at `teamSync` for the state, cached packet count, latest successful check in this process and Git tree ID. `current` means the last GitHub read succeeded. `bundled` means the local snapshot is available. If this field is absent, update the server. Provisional matches contain local IDs. Use `get_contribution` with a local or shared ID to inspect evidence and challenges. Only a separate reviewed knowledge change can establish a rule.
+
+Set `INVENTOR_ENGINEERING_SYNC` in the server environment and restart to change the mode. The default `auto` uses the bundle and GitHub. `bundled` prevents network access. `off` skips both imports. Neither setting erases existing receipts. See [sync troubleshooting](team/README.md#sync-troubleshooting).
 
 ## Validation and sharing
 

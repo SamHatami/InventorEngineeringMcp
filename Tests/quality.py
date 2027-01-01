@@ -46,7 +46,7 @@ cases+=[
 signature='using Inventor; using System.Threading.Tasks; class Fixture {void Run(Document d, TransactionManager m, ButtonDefinition b,ButtonDefinitionSink_OnExecuteEventHandler h,UnitsOfMeasure u, ReferenceKeyManager k, TransientBRep r, SurfaceBody body, Plane plane, AssemblyComponentDefinition ac, ObjectCollection objects, Matrix matrix, Matrix other, Inventor.Point p, Inventor.Point q, MeasureTools measures, EdgeLoop loop, Inventor.FileManager fm, Box box, Documents docs, NameValueMap options, ComponentOccurrence occ, Application app){'
 with tempfile.TemporaryDirectory() as home:
     p=subprocess.Popen(['dotnet',Path(sys.argv[1]) if len(sys.argv)>1 else root/'artifacts/server/InventorEngineeringMcp.dll'],text=True,
-        encoding='utf8',stdin=subprocess.PIPE,stdout=subprocess.PIPE,env={**os.environ,'INVENTOR_ENGINEERING_HOME':home})
+        encoding='utf8',stdin=subprocess.PIPE,stdout=subprocess.PIPE,env={**os.environ,'INVENTOR_ENGINEERING_HOME':home,'INVENTOR_ENGINEERING_SYNC':'bundled'})
     sequence=0
     def send(method,params,notify=False):
         global sequence

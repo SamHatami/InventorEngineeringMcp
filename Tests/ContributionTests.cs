@@ -11,6 +11,20 @@ internal static class ContributionTests
         Task<string> Call(string name,object input) => tool(name,input,false);
         static JsonElement Read(string s) => JsonSerializer.Deserialize<JsonElement>(s);
         var guidance = await Call("get_contribution_guidelines",new {});
+        var sync = Read(await Call("consult_inventor",new {task="UndoTransaction",year=2027}));
+        var state = sync.GetProperty("teamSync");
+        check(state.GetProperty("state").GetString()=="bundled" &&
+            state.GetProperty("packets").GetInt32()==TeamSync.Bundle().Count(),state.ToString());
+        var undo = Read(await Call("get_contribution",new {id="C-cbf9a1e0180845ad855001fed6c984b9"}));
+        var parent = undo.GetProperty("id").GetString();
+        check(sync.GetProperty("provisional").EnumerateArray().Any(x=>x.GetProperty("id").GetString()==parent),
+            "Bundled evidence missing from consultation");
+        var confirmation = undo.GetProperty("untrustedLocalEvidence").EnumerateArray()
+            .First(x=>x.GetProperty("target").GetString()==parent && x.GetProperty("status").GetString()=="confirm");
+        var exported = Read(await Call("package_contribution",new {id=confirmation.GetProperty("id").GetString()}));
+        check(exported.GetProperty("untrusted").GetProperty("target").GetString()=="C-cbf9a1e0180845ad855001fed6c984b9",
+            "Export lost the shared parent ID");
+        await tool("get_contribution",new {id="C-00000000000000000000000000000000"},true);
         check(guidance.Contains("submit_validation") && guidance.Contains("find_similar_findings"),guidance);
         var consult = await Call("consult_inventor",new {task="IDW drawing refresh",year=2027});
         check(consult.Contains("D1") && consult.Contains("D2"),consult);

@@ -15,7 +15,18 @@ internal sealed class TeamTools(ContributionStore store,Catalog catalog)
             .FirstOrDefault(r=>r.GetProperty("id").GetString()==key);
         if(record.ValueKind==JsonValueKind.Undefined)
             throw new ArgumentException("Supply a local C- receipt ID. Reviewed rules are shared through Git.");
-        return JsonSerializer.Serialize(new {format="inventor-evidence-1",untrusted=record});
+        // A validation of a synced finding must point back to the shared parent on export.
+        var export = System.Text.Json.Nodes.JsonNode.Parse(record.GetRawText())!;
+        if (export["category"]!.GetValue<string>() == "validation" &&
+            store.TeamSource(export["target"]!.GetValue<string>()) is string parent)
+        {
+            export["api"] = parent;
+            export["target"] = parent;
+        }
+        if (export["category"]!.GetValue<string>() == "proposal" &&
+            store.TeamSource(export["evidence"]!["source"]!.GetValue<string>()) is string source)
+            export["evidence"]!["source"] = source;
+        return JsonSerializer.Serialize(new {format="inventor-evidence-1",untrusted=export});
     }
 
     [McpServerTool(Name="import_contribution",Destructive=false,Idempotent=true,OpenWorld=false)]
