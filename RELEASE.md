@@ -1,10 +1,10 @@
-# Inventor Engineering MCP 1.0.0
+# Inventor Engineering MCP 1.1.0
 
 Private Windows x64 release for authorized users. It includes a local stdio server with 35 tools, the optional linked operator, agent instructions and engineering guidance. Neither Inventor nor any customer project is bundled.
 
 ## Connect on Windows
 
-[Download Windows Setup ZIP](https://github.com/SamHatami/InventorEngineeringMcp/releases/download/v1.0.0/InventorEngineeringMcp-1.0.0-Windows-Setup.zip) · [Private release and checksums](https://github.com/SamHatami/InventorEngineeringMcp/releases/tag/v1.0.0)
+[Download Windows Setup ZIP](https://github.com/SamHatami/InventorEngineeringMcp/releases/download/v1.1.0/InventorEngineeringMcp-1.1.0-Windows-Setup.zip) · [Private release and checksums](https://github.com/SamHatami/InventorEngineeringMcp/releases/tag/v1.1.0)
 
 Choose **Local / stdio** in your MCP client. The client starts a program on your PC and talks to it through standard input and output. There is no HTTP address, port or server to leave running. A client with only a URL field cannot connect directly.
 
@@ -14,6 +14,7 @@ Choose **Local / stdio** in your MCP client. The client starts a program on your
 |---|---|
 | Run the server and search guidance | Windows x64, [.NET Runtime 10 for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and a client supporting local stdio |
 | Use automatic Codex setup | Also install [PowerShell 7.5 or later](https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows) and have the [Codex CLI](https://developers.openai.com/codex/cli/) on PATH |
+| Receive new team findings automatically | Install [GitHub CLI](https://cli.github.com/) in its default Program Files folder and run `gh auth login` with read access to the private repository. The 32 bundled records work offline. |
 | Inspect APIs or review C# | Install Inventor 2026 or 2027 for the year you target. The server reads its interop DLL and uses the matching XML for reference lookups. Inventor can stay closed. |
 | Work with open CAD documents | A licensed Inventor session and the optional [operator broker](LIVE.md). Skip this for normal code review. |
 
@@ -57,11 +58,11 @@ If your client requires a command and an argument, use `dotnet` as the command w
 ## Troubleshooting
 
 - **Only a URL field** — choose a client with local MCP support. This package has no hosted endpoint.
-- **No setup file** — use the Windows Setup ZIP. The original runtime ZIP also works with manual setup. GitHub source archives require building.
+- **No setup file** — use the Windows Setup ZIP for either manual registration or Codex setup. GitHub source archives require building.
 - **Scripts blocked** — follow your organization's software policy. Manual stdio setup can be used without the scripts.
 - **Connection failed** — keep the entire extracted folder together. Run `./Test-Connection.ps1` from PowerShell 7.5+ in that folder to check the server independently of your client.
 - **Missing Inventor year** — check the requested installation under Program Files. A missing year limits API tools for that year.
-- **Verify the download** — compare `Get-FileHash .\InventorEngineeringMcp-1.0.0-Windows-Setup.zip` with the setup digest on the release page. The package is unsigned.
+- **Verify the download** — compare `Get-FileHash .\InventorEngineeringMcp-1.1.0-Windows-Setup.zip` with the SHA-256 digest on the release page. The package is unsigned.
 
 ## Upgrade and recovery
 
@@ -69,9 +70,11 @@ Finish current work. Close the clients and brokers you own. Back up the entire c
 
 For rollback close these processes, restore the previous registration, hook and skill, and use the matching database backup in a separate directory. Keep newer evidence for manual reconciliation. For removal use ./Install-Codex.ps1 -Remove and codex mcp remove inventor-engineering. This leaves evidence in place.
 
-## Team evidence in source builds
+## Verify automatic evidence synchronization
 
-The original 1.0.0 release uses manual evidence transfer. See [automatic team evidence](README.md#automatic-team-evidence) for the updated source build, optional GitHub CLI access and offline mode. The local setup connection test skips both imports and network checks.
+Ask your agent to call `consult_inventor` for `UndoTransaction` and show `teamSync`. Expect at least 32 cached packets. The state starts as `bundled` and changes to `current` after a successful GitHub check. The server checks again every 30 minutes. The setup connection test skips imports and network access.
+
+To keep the server offline, set `INVENTOR_ENGINEERING_SYNC=bundled` in the client environment before launch. Local reports are never uploaded automatically. See [sync modes](README.md#automatic-team-evidence) and [troubleshooting](team/README.md#sync-troubleshooting).
 
 ## Scope
 
