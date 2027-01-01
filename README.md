@@ -2,6 +2,8 @@
 
 **Local Windows MCP server.** Select **stdio** in your client. The client launches the server when needed. There is no HTTP address.
 
+For [automatic team evidence](#automatic-team-evidence) use a [source build](#build-from-source) or an updated team package. The 1.0.0 ZIP below supports manual imports.
+
 1. Install the [.NET 10 Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 2. [Download the Windows Setup ZIP](https://github.com/SamHatami/InventorEngineeringMcp/releases/download/v1.0.0/InventorEngineeringMcp-1.0.0-Windows-Setup.zip) and extract it to a permanent folder.
 3. **Codex** users with the CLI and PowerShell 7.5+ can double-click `Setup-Codex.cmd`. For **manual setup**, select `artifacts\server\InventorEngineeringMcp.exe` as the command and leave arguments empty.
